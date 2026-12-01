@@ -10,7 +10,7 @@ import { useEnvironmentSettings } from "../hooks/useSettings";
 import { cn } from "../lib/utils";
 import { useEnvironmentQuery } from "../state/query";
 import { sourceControlEnvironment } from "../state/sourceControl";
-import { T3AppIcon } from "./T3AppIcon";
+import { SourceControlIconArtwork } from "./SourceControlIconArtwork";
 import { InlineButton } from "./ui/button";
 
 /**
@@ -41,7 +41,13 @@ export function SourceControlAppAccessNotice(props: {
         })
       : null,
   );
-  if (appSignIn === undefined || access.data?.status !== "not-covered") return null;
+  if (
+    definition === undefined ||
+    appSignIn === undefined ||
+    access.data?.status !== "not-covered"
+  ) {
+    return null;
+  }
   const owner = props.repository.split("/")[0] ?? props.repository;
 
   return (
@@ -52,7 +58,9 @@ export function SourceControlAppAccessNotice(props: {
         props.className,
       )}
     >
-      <T3AppIcon className="size-4 shrink-0" />
+      {definition.icon ? (
+        <SourceControlIconArtwork icon={definition.icon} className="size-4 shrink-0" />
+      ) : null}
       <p className="min-w-0 flex-1">
         <T>
           <Var>{appSignIn.appName}</Var> isn't installed on{" "}

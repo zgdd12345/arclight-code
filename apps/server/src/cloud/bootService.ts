@@ -1,3 +1,4 @@
+import { ARCLIGHT_RUNTIME_DIRECTORY } from "@t3tools/shared/arclightProduct";
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Config from "effect/Config";
@@ -28,6 +29,7 @@ import {
 } from "../serviceLauncher.ts";
 import {
   ensurePinnedRuntimeInstalled,
+  isVersionExecutable,
   launcherOwnsVersionsDir,
   pinnedRuntimeCommand,
   pinnedRuntimePaths,
@@ -45,6 +47,7 @@ import {
   encodeServiceTask,
   serviceTaskIsDisabled,
   serviceUnitBaseDirOf as bootServiceBaseDirOf,
+  serviceUnitProgramOf as bootServiceProgramOf,
   serviceUnitEnvironmentValueOf,
   parseServiceState,
   serviceStateActiveVersion,
@@ -58,11 +61,11 @@ export {
   serviceUnitProgramOf as bootServiceProgramOf,
 } from "./serviceProtocol.ts";
 
-const BOOT_SERVICE_NAME = "t3code";
+const BOOT_SERVICE_NAME = "arclight-code";
 export const BOOT_SERVICE_UNIT_FILE = `${BOOT_SERVICE_NAME}.service`;
 // `.service` suffix keeps the label distinct from the desktop app's bundle id
 // (com.t3tools.t3code), so launchd and TCC records never collide.
-export const BOOT_SERVICE_LAUNCHD_LABEL = "com.t3tools.t3code.service";
+export const BOOT_SERVICE_LAUNCHD_LABEL = "com.github.zgdd12345.arclightcode.service";
 export const BOOT_SERVICE_PLIST_FILE = `${BOOT_SERVICE_LAUNCHD_LABEL}.plist`;
 export const BOOT_SERVICE_LOG_FILE = "boot-service.log";
 /** `schtasks /Query /HRESULT` exits with this when the task is not registered. */
@@ -108,14 +111,14 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
   // The user manager has no reliable network-online target; server networking retries itself.
   return [
     "[Unit]",
-    "Description=T3 Code server",
+    "Description=Arclight Code server",
     "StartLimitIntervalSec=300",
     "StartLimitBurst=5",
     "",
     "[Service]",
     "Type=simple",
     "WorkingDirectory=%h",
-    `Environment=T3CODE_HOME=${quoteSystemdValue(plan.baseDir)}`,
+    `Environment=ARCLIGHT_HOME=${quoteSystemdValue(plan.baseDir)}`,
     ...(plan.installBinDir === undefined
       ? []
       : [`Environment=T3CODE_INSTALL_BIN_DIR=${quoteSystemdValue(plan.installBinDir)}`]),
@@ -135,7 +138,7 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
     // protection of user.slice and user@.service, which only root can grant.
     "MemoryLow=1536M",
     // A user manager's own score, the lowest it may set: below its other services (200) and agents (800).
-    // `t3 service protect` lowers it further through a drop-in.
+    // `arclight service protect` lowers it further through a drop-in.
     "OOMScoreAdjust=100",
     // systemd-oomd ignores this preference when the watched cgroup is root-owned, as user-1000.slice usually is.
     "ManagedOOMPreference=avoid",
@@ -175,7 +178,7 @@ export function renderBootServicePlist(
     `  <dict>`,
     `    <key>PATH</key>`,
     `    <string>${escapeXmlText(options.environmentPath)}</string>`,
-    `    <key>T3CODE_HOME</key>`,
+    `    <key>ARCLIGHT_HOME</key>`,
     `    <string>${escapeXmlText(plan.baseDir)}</string>`,
     ...(plan.installBinDir === undefined
       ? []
@@ -234,7 +237,7 @@ export function renderBootServiceTask(
   return [
     `<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">`,
     `  <RegistrationInfo>`,
-    `    <Description>T3 Code server</Description>`,
+    `    <Description>Arclight Code server</Description>`,
     `  </RegistrationInfo>`,
     `  <Triggers>`,
     `    <LogonTrigger>`,
@@ -313,7 +316,7 @@ const defaultSystemdUnitDir = (path: Path.Path, homeDir: string, xdgConfigHome: 
   );
 
 const scheduledTaskPath = (path: Path.Path, localAppData: string) =>
-  path.join(localAppData, "t3code", BOOT_SERVICE_TASK_FILE);
+  path.join(localAppData, "arclight-code", BOOT_SERVICE_TASK_FILE);
 
 const launchdPlistPath = (path: Path.Path, homeDir: string) =>
   path.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE);
@@ -657,7 +660,7 @@ export class BootServiceInstallError extends Schema.TaggedError<BootServiceInsta
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Could not set up the T3 Code background service.";
+    return "Could not set up the Arclight Code background service.";
   }
 }
 
@@ -674,8 +677,8 @@ type BootServiceProblem = typeof BootServiceProblem.Type;
 export function formatBootServiceProblem(
   problem: BootServiceProblem,
   commands: { readonly install: string; readonly restart: string } = {
-    install: "t3 service install",
-    restart: "t3 service restart",
+    install: "arclight service install",
+    restart: "arclight service restart",
   },
 ): string {
   switch (problem) {
@@ -684,11 +687,11 @@ export function formatBootServiceProblem(
     case "linger-unavailable":
       return 'Cannot check whether this user can run services after logout. Run `loginctl show-user "$(id -un)" --property=Linger` and check that systemd-logind is available.';
     case "linger-disabled":
-      return 'Lingering is disabled. T3 Code will stop when your last login session ends and will not start at boot. Run `sudo loginctl enable-linger "$(id -un)"` on this machine, then retry the service command as your normal user.';
+      return 'Lingering is disabled. Arclight Code will stop when your last login session ends and will not start at boot. Run `sudo loginctl enable-linger "$(id -un)"` on this machine, then retry the service command as your normal user.';
     case "service-disabled":
       return `The service is not enabled to start automatically. Run \`${commands.install}\` to repair it.`;
     case "service-stopped":
-      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status t3code.service\`), then run \`${commands.install}\`.`;
+      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status arclight-code.service\`), then run \`${commands.install}\`.`;
     case "restart-pending":
       return `A newer version is installed but the service is still running the previous one. Run \`${commands.restart}\` to switch.`;
   }
@@ -723,7 +726,7 @@ export class BootServiceDowngradeRefusedError extends Schema.TaggedError<BootSer
   },
 ) {
   override get message(): string {
-    return `Refusing to replace t3@${this.installedVersion} with older t3@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
+    return `Refusing to replace arclight@${this.installedVersion} with older arclight@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
   }
 }
 
@@ -738,7 +741,7 @@ export class BootServiceOtherBaseDirError extends Schema.TaggedError<BootService
   },
 ) {
   override get message(): string {
-    return `The T3 Code service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`t3 service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
+    return `The Arclight Code service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`arclight service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
   }
 
   // A refusal the user fixes by rerunning, so the CLI prints the message, not a stack trace.
@@ -752,7 +755,7 @@ export class BootServiceBaseDirUnsupportedError extends Schema.TaggedError<BootS
   { baseDir: Schema.String },
 ) {
   override get message(): string {
-    return `systemd cannot run T3 Code from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another T3 home with --base-dir.`;
+    return `systemd cannot run Arclight Code from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another T3 home with --base-dir.`;
   }
 
   override get [CliError.userMessage]() {
@@ -808,7 +811,7 @@ export class BootService extends Context.Service<
     readonly uninstall: Effect.Effect<boolean, BootServiceError>;
     readonly status: Effect.Effect<BootServiceStatus, BootServiceError>;
   }
->()("t3/cloud/bootService") {}
+>()("@zgdd12345/arclight-code/cloud/bootService") {}
 
 export interface BootServiceHost {
   readonly execPath: string;
@@ -1027,12 +1030,39 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   };
   let systemdUnitDir = platform === "linux" ? yield* readSystemdUnitDirectory(runner) : undefined;
   let { manager: detectedManager, unitPath, plan } = resolveTarget(systemdUnitDir);
-  const statePath = path.join(input.baseDir, "runtime", SERVICE_STATE_FILE);
-  const restartPendingPath = path.join(input.baseDir, "runtime", SERVICE_RESTART_PENDING_FILE);
+  const statePath = path.join(input.baseDir, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_STATE_FILE);
+  const restartPendingPath = path.join(
+    input.baseDir,
+    ARCLIGHT_RUNTIME_DIRECTORY,
+    SERVICE_RESTART_PENDING_FILE,
+  );
   const canonicalPath = (dir: string) =>
     fs.realPath(dir).pipe(Effect.orElseSucceed(() => path.resolve(dir)));
   const isThisHome = (dir: string) =>
     Effect.zipWith(canonicalPath(dir), canonicalPath(input.baseDir), (a, b) => a === b);
+  const verifyUnitOwner = Effect.fn("cloud.boot_service.verify_unit_owner")(function* (
+    unit: string,
+  ) {
+    const installedBaseDir = bootServiceBaseDirOf(unit);
+    const program = bootServiceProgramOf(unit);
+    if (installedBaseDir === undefined || program === undefined) {
+      return yield* new BootServiceInstallError({
+        cause: new Error("Could not identify the Arclight service target at " + unitPath),
+      });
+    }
+    if (!(yield* isThisHome(installedBaseDir))) {
+      return yield* new BootServiceOtherBaseDirError({ installedBaseDir, baseDir: input.baseDir });
+    }
+    const canonicalHome = yield* canonicalPath(installedBaseDir);
+    const programPath = yield* canonicalPath(program);
+    if (!isVersionExecutable(path, pinnedRuntimeVersionsDir(path, canonicalHome), programPath)) {
+      return yield* new BootServiceInstallError({
+        cause: new Error(
+          "The service points to an executable outside the Arclight runtime: " + program,
+        ),
+      });
+    }
+  });
   const otherBaseDirOf = (unit: string) => {
     const installedBaseDir = bootServiceBaseDirOf(unit);
     return installedBaseDir === undefined
@@ -1256,7 +1286,11 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   });
 
   // Reuse the desktop marker so already released servers recognize the restart.
-  const restartMarker = path.join(input.baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE);
+  const restartMarker = path.join(
+    input.baseDir,
+    ARCLIGHT_RUNTIME_DIRECTORY,
+    DESKTOP_UPDATE_RESTART_MARKER_FILE,
+  );
   const markRestart = fs.writeFileString(restartMarker, "", { mode: 0o600 }).pipe(
     Effect.as(true),
     Effect.catch((error) =>
@@ -1289,17 +1323,14 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     // The unit is per user. Rewriting one that serves another home moves the
     // service onto this home's data, which looks like every thread vanished.
     const refuseOtherBaseDir = Effect.gen(function* () {
-      const existingUnit = yield* readUnit().pipe(Effect.option);
-      const installedBaseDir = Option.isSome(existingUnit)
-        ? yield* otherBaseDirOf(existingUnit.value)
-        : undefined;
-      if (installedBaseDir !== undefined) {
-        return yield* new BootServiceOtherBaseDirError({
-          installedBaseDir,
-          baseDir: input.baseDir,
-        });
-      }
-    });
+      if (!(yield* fs.exists(unitPath))) return;
+      const unit = yield* readUnit();
+      yield* verifyUnitOwner(unit);
+    }).pipe(
+      Effect.mapError((cause) =>
+        cause._tag === "PlatformError" ? new BootServiceInstallError({ cause }) : cause,
+      ),
+    );
     yield* refuseOtherBaseDir;
     yield* fs
       .makeDirectory(input.logsDir, { recursive: true })
@@ -1338,17 +1369,16 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
             Effect.mapError(
               (cause) =>
                 new PinnedRuntimeInstallError({
-                  step: "verifying the pinned t3 runtime",
+                  step: "verifying the pinned arclight runtime",
                   cause,
                 }),
             ),
             Effect.flatMap((result) => {
-              const reportedVersion = /\bv(\S+)\s*$/.exec(result.stdout)?.[1];
-              return result.code === 0 && reportedVersion === input.cliVersion
+              return result.code === 0 && result.stdout.trim() === "arclight v" + input.cliVersion
                 ? Effect.void
                 : Effect.fail(
                     new PinnedRuntimeInstallError({
-                      step: "verifying the pinned t3 runtime",
+                      step: "verifying the pinned arclight runtime",
                       exitCode: Number(result.code),
                       stdoutLength: result.stdout.length,
                       stderrLength: result.stderr.length,
@@ -1417,6 +1447,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
         unitPath,
         Effect.gen(function* () {
           const currentlyInstalled = yield* fs.exists(unitPath);
+          if (currentlyInstalled) yield* readUnit().pipe(Effect.flatMap(verifyUnitOwner));
           const previousStateText = yield* fs.readFileString(statePath).pipe(Effect.option);
           if (Option.isSome(previousStateText)) {
             const installedVersion = serviceStateActiveVersion(previousStateText.value);
@@ -1431,7 +1462,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
                       // PowerShell has no inline variable assignment; the launcher takes a flag.
                       recoveryCommand: windows
                         ? `& ${launcher(installedVersion)} __service-launcher --base-dir ${quote(input.baseDir)}`
-                        : `T3CODE_HOME=${quote(input.baseDir)} ${launcher(installedVersion)} __service-launcher`,
+                        : `ARCLIGHT_HOME=${quote(input.baseDir)} ${launcher(installedVersion)} __service-launcher`,
                     }
                   : {},
               );
@@ -1524,6 +1555,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     if (installedBaseDir === undefined || !(yield* isThisHome(installedBaseDir))) {
       return "skipped" as const;
     }
+    yield* verifyUnitOwner(unit.value);
     // Writes no state, and the launcher lets an update transition in flight
     // finish before the queued stop tears it down.
     if (runningInsideService && manager.handoff !== undefined) {
@@ -1554,6 +1586,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     if (installedBaseDir === undefined || !(yield* isThisHome(installedBaseDir))) {
       return yield* operation;
     }
+    yield* verifyUnitOwner(unit.value);
     // `is-active` misses crash-looping systemd units; launchd can be loaded without a pid.
     // Always stop; restore only if previously active, enabled, or loaded,
     // so disabled crash loops stay stopped.
@@ -1602,6 +1635,10 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
         .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))))
     )
       return false;
+    yield* readUnit().pipe(
+      Effect.mapError((cause) => new BootServiceInstallError({ cause })),
+      Effect.flatMap(verifyUnitOwner),
+    );
     yield* runSteps(manager.deactivate);
     yield* fs
       .remove(unitPath)

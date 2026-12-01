@@ -117,7 +117,11 @@ const recordTwentyEvents = Effect.gen(function* () {
 const analyticsLayerWith = (
   client: HttpClient.HttpClient,
   policy?: ManagedPolicyDocument,
-  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {
+  telemetryEnv: {
+    readonly T3CODE_TELEMETRY_ENABLED?: boolean;
+    readonly T3CODE_TELEMETRY_KEY?: string | undefined;
+    readonly T3CODE_TELEMETRY_HOST?: string | undefined;
+  } = {
     T3CODE_TELEMETRY_ENABLED: true,
   },
 ) =>
@@ -128,9 +132,9 @@ const analyticsLayerWith = (
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
-          ...telemetryEnv,
           T3CODE_TELEMETRY_KEY: "phc_test_key",
           T3CODE_TELEMETRY_HOST: "http://localhost",
+          ...telemetryEnv,
         }),
       ),
     ),
@@ -324,14 +328,22 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
       }),
   );
 
-  it.effect("sends nothing on a CI runner unless the environment opts in", () =>
+  it.effect("requires explicit opt-in and a configured receiver", () =>
     Effect.gen(function* () {
-      const onCi = (telemetryEnv: Parameters<typeof analyticsLayerWith>[2]) =>
+      const batches = (telemetryEnv: Parameters<typeof analyticsLayerWith>[2]) =>
         sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, telemetryEnv).pipe(
-          Effect.provideService(HostProcess.Environment, { GITHUB_ACTIONS: "true" }),
+          Effect.provideService(HostProcess.Environment, {}),
         );
-      assert.deepEqual(yield* onCi({}), []);
-      assert.equal((yield* onCi({ T3CODE_TELEMETRY_ENABLED: true })).length, 1);
+      assert.deepEqual(yield* batches({}), []);
+      assert.deepEqual(
+        yield* batches({ T3CODE_TELEMETRY_ENABLED: true, T3CODE_TELEMETRY_HOST: undefined }),
+        [],
+      );
+      assert.deepEqual(
+        yield* batches({ T3CODE_TELEMETRY_ENABLED: true, T3CODE_TELEMETRY_KEY: undefined }),
+        [],
+      );
+      assert.equal((yield* batches({ T3CODE_TELEMETRY_ENABLED: true })).length, 1);
     }),
   );
 

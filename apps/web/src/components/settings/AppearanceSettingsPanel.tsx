@@ -1,3 +1,6 @@
+import { hasLegacyBrowserData, importLegacyBrowserData } from "../../browserDataMigration";
+import { flushComposerDraftWrites } from "../../composerDraftStore";
+import { Button } from "../ui/button";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages } from "gt-react";
@@ -94,6 +97,14 @@ const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string> = {
 
 export function AppearanceSettingsPanel() {
   const searchableSetting = useSearchableSetting();
+  const [showBrowserImport] = useState(() => {
+    try {
+      return hasLegacyBrowserData(window.localStorage);
+    } catch {
+      return false;
+    }
+  });
+  const [browserImportError, setBrowserImportError] = useState(false);
   const {
     appearanceMode,
     refreshTheme,
@@ -545,6 +556,29 @@ export function AppearanceSettingsPanel() {
       </SettingsSection>
 
       <TypographySection />
+      {showBrowserImport ? (
+        <SettingsSection id="browser-data-import" title={gt("Browser data")}>
+          <SettingsRow
+            title={gt("Import browser data")}
+            description={browserImportError
+              ? gt("Could not import browser data. Check the storage available to this site and try again.")
+              : gt("Restore drafts and preferences saved by an earlier version on this site. The page will reload.")}
+            control={
+              <Button size="xs" variant="outline" onClick={() => {
+                try {
+                  flushComposerDraftWrites();
+                  importLegacyBrowserData(window.localStorage);
+                  window.location.reload();
+                } catch {
+                  setBrowserImportError(true);
+                }
+              }}>
+                {gt("Import browser data")}
+              </Button>
+            }
+          />
+        </SettingsSection>
+      ) : null}
     </SettingsPageContainer>
   );
 }

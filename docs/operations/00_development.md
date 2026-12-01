@@ -40,8 +40,9 @@ With `origin` on the mirror, use `src` instead of `gh`. PRs into `main` still me
 
 - `vp run dev` (server + web), `vp run dev:desktop` (Electron), `vp run dev:server`, `vp run dev:web`. See [apps/mobile/README.md](../../apps/mobile/README.md) for mobile.
 - Pass flags directly after the task name (e.g. `vp run dev --home-dir /tmp/t3code-dev`, `--browser`).
-- **State and ports:** Linked worktrees default to `<worktree>/.t3/userdata` (outranking `T3CODE_HOME`) and seed on first start from a read-only snapshot of `~/.t3/userdata/statev2.sqlite` when it is at most 500 MiB (`--no-seed` or `T3CODE_DEV_SEED=0` skips; `vp run migrate-dev-db` refreshes manually). Plain clones and the main checkout default to `~/.t3/dev`. Never point a dev server at `~/.t3/userdata`. Read actual ports from `[dev-runner]` output (`T3CODE_PORT_OFFSET` / `T3CODE_DEV_INSTANCE` override).
+- **State and ports:** Linked worktrees default to `<worktree>/.arclight/userdata` (outranking `ARCLIGHT_HOME` and `T3CODE_HOME`) and seed on first start from a read-only snapshot of the default Arclight installation’s `userdata/statev2.sqlite` when it is at most 500 MiB (`--no-seed` or `T3CODE_DEV_SEED=0` skips; `vp run migrate-dev-db` refreshes manually). Plain clones and the main checkout default to the Arclight state directory’s `dev` subdirectory. Never point a dev server at `~/.t3/userdata`. Read actual ports from `[dev-runner]` output (`T3CODE_PORT_OFFSET` / `T3CODE_DEV_INSTANCE` override).
 - **Resource monitor:** First start builds `native/resource-monitor` via Cargo when missing; without Rust, dev starts without process telemetry.
+- **Telemetry:** The dev runner sets `T3CODE_TELEMETRY_ENABLED=false` unless you set it. Deploying `infra/*` from your machine reports to Alchemy unless `ALCHEMY_TELEMETRY_DISABLED=1`, and a bare `npx expo` reports to Expo unless `EXPO_NO_TELEMETRY=1`. The [telemetry inventory](./06_telemetry-inventory.md) lists every outbound path and how to recheck it.
 - **Sharing:** `vp run dev --share` exposes the web port over Tailscale and prints a pairing URL. Add `--built` to serve `apps/web/dist` via `vp build --watch` (no HMR, faster over slow links). Never set `VITE_HTTP_URL` or `VITE_WS_URL` in dev—Vite proxies `/api` and `/ws` single-origin.
 - **Startup profiling:** `vp run profile:startup` captures the first 20 s of Node processes under `.t3/startup-profiles/<timestamp>`.
 
@@ -66,6 +67,16 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 - Focused iteration: `vp test run <files>`, `vp lint <files>`, `vp run --filter <pkg> typecheck`, `vp run knip:check`, `vp run lint:mobile`.
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
 - Typechecking uses `effect-tsgo tsrs --noEmit` (`@effect/tsgo`), not `typescript` (except `apps/marketing` for Astro). On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.
+
+## Server build and source archive
+
+`vp run --filter @zgdd12345/arclight-code build` rebuilds `apps/server/dist` with the web client inside it. `release/arclight-code-source.tar.gz` holds every file Git does not ignore, without `.repos/`. Both keep the telemetry defaults and release sources they were built with, so rebuild them after changing either. The archive command needs GNU tar:
+
+```sh
+git ls-files -z -c -o --exclude-standard -- . ':!.repos' | sort -zu |
+  while IFS= read -r -d '' file; do [ ! -e "$file" ] && [ ! -L "$file" ] || printf '%s\0' "$file"; done |
+  tar --null --no-recursion -T - --transform 's,^,arclight-code/,SH' -czf release/arclight-code-source.tar.gz
+```
 
 ## Desktop artifacts
 

@@ -1,14 +1,14 @@
 {
-  "name": "t3",
+  "name": "@zgdd12345/arclight-code",
   "version": "0.1.12",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/pingdotgg/t3code",
+    "url": "https://github.com/zgdd12345/arclight-code",
     "directory": "apps/server"
   },
   "bin": {
-    "t3": "./dist/bin.mjs"
+    "arclight": "./dist/bin.mjs"
   },
   "files": [
     "dist"

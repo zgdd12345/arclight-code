@@ -27,7 +27,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   GitCommandError,
   type GitCommandFailureReason,
-  T3_PROJECT_FILE_NAME,
+  PROJECT_FILE_NAMES,
   type ReviewBranchCommitsInput,
   type ReviewDiffChangeType,
   type ReviewDiffFileContentsInput,
@@ -6439,25 +6439,39 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     },
   );
 
-  // A new worktree has no files yet, so t3.json and its pattern file come from the ref itself.
+  const readProjectConfigAtRef = Effect.fn("readProjectConfigAtRef")(function* (
+    cwd: string,
+    ref: string,
+  ) {
+    const listing = yield* runGitStdout("GitVcsDriver.createWorktree.listProjectFiles", cwd, [
+      "ls-tree", "--full-tree", "--name-only", ref, "--", ...PROJECT_FILE_NAMES,
+    ]);
+    const names = new Set(listing.split(/\r?\n/));
+    const name = PROJECT_FILE_NAMES.find((candidate) => names.has(candidate));
+    if (name === undefined) return null;
+    const contents = yield* executeGit(
+      "GitVcsDriver.createWorktree.readProjectFile",
+      cwd,
+      ["cat-file", "blob", ref + ":" + name],
+      { allowNonZeroExit: true },
+    );
+    const config = contents.exitCode === 0 ? parseT3ProjectFile(contents.stdout) : null;
+    if (config === null) {
+      yield* Effect.logWarning("Invalid repository project configuration", { cwd, ref, fileName: name });
+      return null;
+    }
+    return { name, config };
+  });
+
+  // Sparse checkout can omit the configuration itself, so read it from the selected tree.
   const readWorktreeSparsePatterns = Effect.fn("readWorktreeSparsePatterns")(function* (
     cwd: string,
     refName: string,
   ) {
-    // `git show` does not read a lone - as the previous checkout either.
     const ref = refName === "-" ? "@{-1}" : refName;
-    const projectFile = yield* executeGit(
-      "GitVcsDriver.createWorktree.readProjectFile",
-      cwd,
-      ["show", `${ref}:${T3_PROJECT_FILE_NAME}`],
-      { allowNonZeroExit: true },
-    );
-    if (projectFile.exitCode !== 0) return null;
-    const file = parseT3ProjectFile(projectFile.stdout);
-    if (file === null) {
-      yield* Effect.logWarning("t3.json is invalid; checking out the full worktree", { cwd, ref });
-      return null;
-    }
+    const loaded = yield* readProjectConfigAtRef(cwd, ref);
+    if (loaded === null) return null;
+    const { config: file, name } = loaded;
     if (file.worktreeSparsePatternsPath === undefined) return null;
     // Git reads <ref>:./path from the working directory, so keep the path repository-relative.
     const patternsPath = file.worktreeSparsePatternsPath.replace(/^(?:\.\/)+/, "");
@@ -6474,7 +6488,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         operation: "GitVcsDriver.createWorktree",
         command: "git worktree add",
         cwd,
-        detail: `t3.json names the sparse-checkout pattern file "${file.worktreeSparsePatternsPath}", which is not a file in ${refName}.`,
+        detail: `${name} names the sparse-checkout pattern file "${file.worktreeSparsePatternsPath}", which is not a file in ${refName}.`,
       });
     }
     return patterns.stdout;
@@ -6827,35 +6841,20 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       Effect.as(true),
       Effect.orElseSucceed(() => false),
     );
+    const loadedConfig = hasSubmodules && options?.submodules == null
+      ? yield* readProjectConfigAtRef(worktreePath, "HEAD")
+      : null;
     const submoduleMode = !hasSubmodules
       ? { value: "none" as const, source: "environment" as const }
       : resolveProjectFileBackedSetting(
           "worktreeSubmodules",
           options?.submodules ?? null,
-          options?.submodules != null
-            ? null
-            : // Read HEAD for the same reason: sparse patterns can leave t3.json out too.
-              yield* executeGit(
-                "GitVcsDriver.createWorktree.readProjectFile",
-                worktreePath,
-                ["show", `HEAD:${T3_PROJECT_FILE_NAME}`],
-                { allowNonZeroExit: true },
-              ).pipe(
-                Effect.flatMap((result) => {
-                  if (result.exitCode !== 0) return Effect.succeed(null);
-                  const file = parseT3ProjectFile(result.stdout);
-                  return file === null
-                    ? Effect.logWarning("t3.json is invalid; initializing submodules recursively", {
-                        worktreePath,
-                      }).pipe(Effect.as(null))
-                    : Effect.succeed(file);
-                }),
-                Effect.orElseSucceed(() => null),
-              ),
+          loadedConfig?.config ?? null,
+          loadedConfig?.name,
         );
     if (hasSubmodules && submoduleMode.value === "none" && progress?.onSubmodulesDisabled) {
       yield* progress.onSubmodulesDisabled({
-        source: submoduleMode.source === "t3.json" ? "t3.json" : "settings",
+        source: PROJECT_FILE_NAMES.find((name) => name === submoduleMode.source) ?? "settings",
       });
     }
     if (submoduleMode.value !== "none") {

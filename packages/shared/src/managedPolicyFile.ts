@@ -28,22 +28,26 @@ export class ManagedPolicyFileError extends Schema.TaggedError<ManagedPolicyFile
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_MANAGED_POLICY;
 
   override get message(): string {
-    return `T3 Code cannot use the managed policy at ${this.path}: ${this.reason}. It will not start until an administrator fixes this.`;
+    return `Arclight Code cannot use the managed policy at ${this.path}: ${this.reason}. It will not start until an administrator fixes this.`;
   }
 }
 
 /** The system path an administrator deploys the policy to on `platform`. */
-export function managedPolicyPath(platform: NodeJS.Platform): string {
+function policyPath(platform: NodeJS.Platform, legacy: boolean): string {
   switch (platform) {
     case "darwin":
-      return "/Library/Application Support/T3Code/policy.json";
+      return legacy ? "/Library/Application Support/T3Code/policy.json" : "/Library/Application Support/Arclight Code/policy.json";
     case "win32":
       // Not ProgramData, where a user can create the folder first and own it; and not
       // %ProgramFiles%, which a user can point somewhere they write.
-      return "C:\\Program Files\\T3Code\\policy.json";
+      return legacy ? "C:\\Program Files\\T3Code\\policy.json" : "C:\\Program Files\\Arclight Code\\policy.json";
     default:
-      return "/etc/t3code/policy.json";
+      return legacy ? "/etc/t3code/policy.json" : "/etc/arclight-code/policy.json";
   }
+}
+
+export function managedPolicyPath(platform: NodeJS.Platform): string {
+  return policyPath(platform, false);
 }
 
 // Unknown keys may be restrictions from a newer release; refusing them keeps a file this
@@ -96,8 +100,10 @@ export const readManagedPolicyFile = Effect.fn("readManagedPolicyFile")(function
 
 /** Where a configuration profile's managed preferences land on macOS. */
 export const MACOS_MANAGED_PREFERENCES_PATH =
-  "/Library/Managed Preferences/com.t3tools.t3code.plist";
-const WINDOWS_POLICY_SUBKEY = "SOFTWARE\\Policies\\T3Tools\\T3Code";
+  "/Library/Managed Preferences/com.github.zgdd12345.arclightcode.plist";
+const LEGACY_MACOS_PREFERENCES_PATH = "/Library/Managed Preferences/com.t3tools.t3code.plist";
+const WINDOWS_POLICY_SUBKEY = "SOFTWARE\\Policies\\ArclightCode";
+const LEGACY_WINDOWS_POLICY_SUBKEY = "SOFTWARE\\Policies\\T3Tools\\T3Code";
 /**
  * The registry key Group Policy and Intune write to on Windows. It holds either the Group Policy
  * template's values, one per control, or a `Policy` string with the whole policy as JSON.
@@ -429,7 +435,7 @@ function windowsPolicyDocument(
     }
     if (Object.hasOwn(WINDOWS_POLICY_GROUPS, value.name)) continue;
     if (!Object.hasOwn(WINDOWS_POLICY_VALUES, value.name)) {
-      return { error: `${value.name} is not a T3 Code policy value` };
+      return { error: `${value.name} is not an Arclight Code policy value` };
     }
     const field = WINDOWS_POLICY_VALUES[value.name as keyof typeof WINDOWS_POLICY_VALUES];
     if (field.type === "boolean") {
@@ -456,7 +462,7 @@ function windowsPolicyDocument(
   if (Object.keys(document).length === 1) return { document: undefined };
   // The schema would name `["organization"]`, which an admin cannot map to a Group Policy setting.
   if (document.organization === undefined) {
-    return { error: "set the Organization policy whenever another T3 Code policy is set" };
+    return { error: "set the Organization policy whenever another Arclight Code policy is set" };
   }
   return { document };
 }
@@ -496,9 +502,10 @@ function unwrapForced(json: string): unknown {
 const readPlatformPolicy = Effect.fnUntraced(function* (
   platform: NodeJS.Platform,
   knownDrivers: ReadonlyArray<string>,
+  legacy: boolean,
 ) {
   if (platform === "darwin") {
-    const path = MACOS_MANAGED_PREFERENCES_PATH;
+    const path = legacy ? LEGACY_MACOS_PREFERENCES_PATH : MACOS_MANAGED_PREFERENCES_PATH;
     const exists = yield* (yield* FileSystem.FileSystem)
       .exists(path)
       .pipe(
@@ -520,7 +527,8 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
     return { source: path, document: yield* decodeDocument(path, unwrapForced(converted.stdout)) };
   }
   if (platform === "win32") {
-    const path = WINDOWS_POLICY_KEY;
+    const policySubkey = legacy ? LEGACY_WINDOWS_POLICY_SUBKEY : WINDOWS_POLICY_SUBKEY;
+    const path = "HKLM\\" + policySubkey;
     const registry = yield* WindowsRegistry;
     const readKey = (subkey: string) =>
       registry.readMachineKey(subkey).pipe(
@@ -530,14 +538,14 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
               path,
               reason:
                 cause.code === undefined
-                  ? "this T3 Code install cannot load its registry reader; reinstall T3 Code"
+                  ? "this Arclight Code install cannot load its registry reader; reinstall Arclight Code"
                   : `the registry cannot be read (${cause.message})`,
               cause,
             }),
         ),
       );
     const refuse = (reason: string) => new ManagedPolicyFileError({ path, reason });
-    const root = yield* readKey(WINDOWS_POLICY_SUBKEY);
+    const root = yield* readKey(policySubkey);
     if (root === undefined) return undefined;
     const json = root.values.find((value) => value.name.toLowerCase() === "policy");
     if (json !== undefined) {
@@ -545,7 +553,7 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
       let templateSettings = root.values.length > 1;
       for (const subkey of root.subkeys) {
         if (templateSettings) break;
-        const child = yield* readKey(`${WINDOWS_POLICY_SUBKEY}\\${subkey}`);
+        const child = yield* readKey(`${policySubkey}\\${subkey}`);
         templateSettings =
           child !== undefined && (child.values.length > 0 || child.subkeys.length > 0);
       }
@@ -563,11 +571,11 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
       const list = Object.keys(WINDOWS_POLICY_LISTS).find(
         (name) => name.toLowerCase() === subkey.toLowerCase(),
       );
-      if (list === undefined) return yield* refuse(`${subkey} is not a T3 Code policy key`);
-      const checkboxes = yield* readKey(`${WINDOWS_POLICY_SUBKEY}\\${subkey}`);
+      if (list === undefined) return yield* refuse(`${subkey} is not an Arclight Code policy key`);
+      const checkboxes = yield* readKey(`${policySubkey}\\${subkey}`);
       if (checkboxes === undefined) continue;
       if (checkboxes.subkeys.length > 0) {
-        return yield* refuse(`${subkey}\\${checkboxes.subkeys[0]} is not a T3 Code policy key`);
+        return yield* refuse(`${subkey}\\${checkboxes.subkeys[0]} is not an Arclight Code policy key`);
       }
       values.push(...checkboxes.values.map((value) => ({ ...value, key: list })));
     }
@@ -589,16 +597,22 @@ export const readManagedPolicy = Effect.fn("readManagedPolicy")(function* (
   platform: NodeJS.Platform,
   knownDrivers: ReadonlyArray<string> = [],
 ) {
-  const filePath = managedPolicyPath(platform);
-  const [platformPolicy, file] = yield* Effect.all([
-    readPlatformPolicy(platform, knownDrivers),
-    readManagedPolicyFile(filePath),
-  ]);
-  if (platformPolicy !== undefined && file !== undefined) {
+  const readFilePolicy = (source: string) =>
+    readManagedPolicyFile(source).pipe(
+      Effect.map((document) => document === undefined ? undefined : { source, document }),
+    );
+  const policies = (yield* Effect.all([
+    readPlatformPolicy(platform, knownDrivers, false),
+    readPlatformPolicy(platform, knownDrivers, true),
+    readFilePolicy(managedPolicyPath(platform)),
+    readFilePolicy(policyPath(platform, true)),
+  ])).filter((policy) => policy !== undefined);
+  const [first, second] = policies;
+  if (first !== undefined && second !== undefined) {
     return yield* new ManagedPolicyFileError({
-      path: platformPolicy.source,
-      reason: `a policy file at ${filePath} also exists; deploy the policy one way`,
+      path: first.source,
+      reason: "a policy at " + second.source + " also exists. Deploy the policy in one location.",
     });
   }
-  return platformPolicy ?? (file === undefined ? undefined : { source: filePath, document: file });
+  return first;
 });

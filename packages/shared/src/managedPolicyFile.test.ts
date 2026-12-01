@@ -112,6 +112,26 @@ const read = (
   );
 
 describe("readManagedPolicy", () => {
+  it.effect("retains policy enforcement from either Linux directory during migration", () =>
+    Effect.gen(function* () {
+      const legacy = "/etc/t3code/policy.json";
+      const current = managedPolicyPath("linux");
+      const denyConnect = JSON.stringify({
+        schemaVersion: 1,
+        organization: "QA",
+        limits: { connect: false },
+      });
+      for (const source of [legacy, current]) {
+        assert.equal(yield* read("linux", { [source]: denyConnect }), source);
+        assert.include(yield* read("linux", { [source]: "{" }), "it is not valid JSON");
+      }
+      assert.include(
+        yield* read("linux", { [legacy]: denyConnect, [current]: denyConnect }),
+        "Deploy the policy in one location.",
+      );
+    }),
+  );
+
   it.effect("reads a macOS configuration profile, and refuses one beside a policy file", () =>
     Effect.gen(function* () {
       const plutil = { "/usr/bin/plutil": { stdout: policy, exitCode: 0 } };
@@ -155,7 +175,7 @@ describe("readManagedPolicy", () => {
       assert.isUndefined(yield* read("darwin", {}));
       assert.include(
         yield* read("darwin", { ...profile, ...file }, plutil),
-        "deploy the policy one way",
+        "Deploy the policy in one location.",
       );
       // A profile plutil cannot convert fails closed rather than reading as no policy.
       assert.include(
@@ -177,7 +197,7 @@ describe("readManagedPolicy", () => {
         assert.equal(yield* win32({}, json), WINDOWS_POLICY_KEY);
         assert.isUndefined(yield* win32({}, {}));
         assert.equal(yield* win32(file, {}), managedPolicyPath("win32"));
-        assert.include(yield* win32(file, json), "deploy the policy one way");
+        assert.include(yield* win32(file, json), "Deploy the policy in one location.");
         // A read that fails, here access denied, is not read as no policy, file or not.
         for (const files of [{}, file]) {
           assert.include(
@@ -187,7 +207,7 @@ describe("readManagedPolicy", () => {
         }
         assert.include(
           yield* win32({}, new WindowsRegistryError({})),
-          "cannot load its registry reader; reinstall T3 Code",
+          "cannot load its registry reader; reinstall Arclight Code",
         );
         assert.include(
           yield* win32({}, policyKey([{ name: "Policy", type: "other" }])),
@@ -294,14 +314,17 @@ describe("readManagedPolicy", () => {
       // Anything the template does not write fails closed rather than being ignored.
       for (const [registry, reason] of [
         [policyKey([organization, dword("Telemetry", 2)]), "DWORD of 0 or 1"],
-        [policyKey([organization, text("MaxMode", "auto")]), "not a T3 Code policy value"],
-        [policyKey([organization], { Other: { x: 1 } }), "Other is not a T3 Code policy key"],
+        [policyKey([organization, text("MaxMode", "auto")]), "not an Arclight Code policy value"],
+        [
+          policyKey([organization], { Other: { x: 1 } }),
+          "Other is not an Arclight Code policy key",
+        ],
         [
           {
             ...policyKey([organization, dword("Clients", 1)], { Clients: { desktop: 1 } }),
             Clients: { values: [dword("desktop", 1)], subkeys: ["Nested"] },
           },
-          "Clients\\Nested is not a T3 Code policy key",
+          "Clients\\Nested is not an Arclight Code policy key",
         ],
         [policyKey([organization, text("Settings", "{")]), "not valid JSON"],
         [policyKey([organization, dword("Clients", 2)]), "DWORD of 0 or 1"],
@@ -318,7 +341,7 @@ describe("readManagedPolicy", () => {
         [policyKey([{ name: "Organization", type: "other" }]), "Organization must be a string"],
         [
           policyKey([text("MaxRuntimeMode", "auto-accept-edits")]),
-          "set the Organization policy whenever another T3 Code policy is set",
+          "set the Organization policy whenever another Arclight Code policy is set",
         ],
       ] as const) {
         assert.include(yield* document(registry), reason);

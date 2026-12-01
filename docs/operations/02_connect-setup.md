@@ -4,7 +4,7 @@ Deployment and client configuration for T3 Connect. See [T3 Connect](../internal
 
 ## Public application configuration
 
-T3 Connect is disabled in a fresh clone. Copy `.env.example` to `.env` for production, or set these public identifiers in `.env` / `.env.local` (process env > `.env.local` > `.env`):
+T3 Connect is disabled in a fresh clone, and `.env.example` names no relay. Set your own relay's public identifiers in `.env` / `.env.local` (process env > `.env.local` > `.env`):
 
 ```dotenv
 T3CODE_CLERK_PUBLISHABLE_KEY=<publishable key>
@@ -13,7 +13,7 @@ T3CODE_CLERK_CLI_OAUTH_CLIENT_ID=<public OAuth application client ID>
 T3CODE_RELAY_URL=https://relay.example.com
 ```
 
-`CLERK_SECRET_KEY` belongs only in relay secrets, never in client config. Client and bundled-server builds embed these values at build time; EAS preview/production environments need the publishable key, JWT template, and relay URL.
+`CLERK_SECRET_KEY` belongs only in relay secrets, never in client config. Client and bundled-server builds embed these values at build time; EAS preview/production environments need the publishable key, JWT template, and relay URL. None of them turns on relay tracing, which has [its own opt-in](../internals/08_product-analytics.md#opt-in-and-opt-out).
 
 ## Clerk setup
 

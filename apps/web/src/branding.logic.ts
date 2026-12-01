@@ -1,3 +1,8 @@
+export const DEFAULT_APP_BASE_NAME = "Arclight Code";
+export const APP_REPOSITORY = "zgdd12345/arclight-code";
+export const APP_REPOSITORY_URL = `https://github.com/${APP_REPOSITORY}`;
+export const INSTALL_GUIDE_URL = `${APP_REPOSITORY_URL}/blob/main/docs/user/install.md`;
+
 const NIGHTLY_SERVER_VERSION_PATTERN = /^[^-+]+-(?:nightly|preview)\.\d{8}\.\d+$/;
 
 export function formatAppDisplayName(input: {

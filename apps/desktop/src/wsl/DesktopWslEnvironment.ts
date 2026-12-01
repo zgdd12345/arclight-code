@@ -106,7 +106,7 @@ export class DesktopWslEnvironment extends Context.Service<
     readonly getUserHome: (distro: string | null) => Effect.Effect<Option.Option<string>>;
     // Use the distro IP to avoid unreliable wslhost localhost forwarding.
     readonly getDistroIp: (distro: string | null) => Effect.Effect<Option.Option<string>>;
-    // A null t3Home means the distro's login shell has no absolute T3CODE_HOME, so ~/.t3 applies.
+    // With no explicit home, use the distro's default Arclight state directory.
     readonly prepareRuntime: (
       distro: string | null,
       archive: WslRuntimeArchive,
@@ -265,16 +265,24 @@ const runWslShell = (
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
 
-const WSL_RUNTIME_READY_MARKER = ".t3code-wsl-runtime-ready";
-const WSL_RUNTIME_SELECTED_MARKER = ".t3code-wsl-runtime-selected";
+const WSL_RUNTIME_READY_MARKER = ".arclight-wsl-runtime-ready";
+const WSL_RUNTIME_SELECTED_MARKER = ".arclight-wsl-runtime-selected";
 const WSL_RUNTIME_SELECTION_GRACE_MINUTES = 5;
 
 const sanitizeWslRuntimeId = (value: string): string => value.replace(/[^A-Za-z0-9._-]/g, "_");
 
 const runtimeParentAssignment = (t3Home: string | null): string =>
   t3Home === null
-    ? 'runtime_parent="$HOME/.t3/wsl-runtime"'
+    ? 'runtime_parent="${XDG_STATE_HOME:-$HOME/.local/state}/arclight-code/wsl-runtime"'
     : `runtime_parent=${shellQuote(`${t3Home}/wsl-runtime`)}`;
+
+const checkWslRuntimeParent = [
+  'case "$runtime_parent/" in */.t3/*) printf "%s\\n" "Choose a separate Arclight data directory in WSL" >&2; exit 1 ;; esac',
+  'if [ -L "$runtime_parent" ] || [ -L "${runtime_parent%/*}" ]; then',
+  '  printf "%s\\n" "Refusing a linked Arclight runtime in WSL" >&2',
+  "  exit 1",
+  "fi",
+];
 
 // A null archive path asks for a staging directory to copy the archive into, unless the cache is ready.
 export const buildWslRuntimeInstallScript = (
@@ -287,14 +295,20 @@ export const buildWslRuntimeInstallScript = (
   const readyCheck = [
     "set -eu",
     runtimeParentAssignment(t3Home),
+    ...checkWslRuntimeParent,
     `runtime_root="$runtime_parent/${safeRuntimeId}"`,
     `ready_marker="$runtime_root/${WSL_RUNTIME_READY_MARKER}"`,
+    'if [ -L "$runtime_root" ] || [ -L "$ready_marker" ]; then',
+    '  printf "%s\\n" "Refusing a linked WSL runtime version" >&2',
+    "  exit 1",
+    "fi",
     "runtime_entry_runs() {",
-    '  [ -x "$1/t3" ] && "$1/t3" --version >/dev/null',
+    '  [ ! -L "$1/arclight" ] && [ -x "$1/arclight" ] || return 1',
+    '  case "$("$1/arclight" --version)" in "arclight v"[0-9]*) return 0 ;; *) return 1 ;; esac',
     "}",
     // Hash the entry to detect a swapped or partially written executable, even if it still runs.
     "runtime_server_entry_digest() {",
-    `  sha256sum "$1/t3" 2>/dev/null | cut -d ' ' -f 1`,
+    `  sha256sum "$1/arclight" 2>/dev/null | cut -d ' ' -f 1`,
     "}",
     "runtime_is_ready() {",
     '  [ -f "$ready_marker" ] &&',
@@ -357,7 +371,7 @@ export const buildWslRuntimeInstallScript = (
     "trap cleanup_runtime_install EXIT",
     `tar -xzf ${shellQuote(linuxArchivePath)} -C "$runtime_tmp" --strip-components=1`,
     'if ! runtime_entry_runs "$runtime_tmp"; then',
-    "  printf 'WSL runtime archive does not contain a working t3 executable\\n' >&2",
+    "  printf 'WSL runtime archive does not contain a working arclight executable\\n' >&2",
     "  exit 1",
     "fi",
     'installed_entry_digest=$(runtime_server_entry_digest "$runtime_tmp")',
@@ -387,6 +401,7 @@ export const buildWslRuntimePruneScript = (runtimeId: string, t3Home: string | n
   return [
     "set -eu",
     runtimeParentAssignment(t3Home),
+    ...checkWslRuntimeParent,
     `current_runtime="$runtime_parent/${safeRuntimeId}"`,
     '[ -d "$runtime_parent" ] || exit 0',
     // Serialize pruning so backends cannot select and delete different previous caches.
@@ -400,7 +415,7 @@ export const buildWslRuntimePruneScript = (runtimeId: string, t3Home: string | n
     "}",
     'previous_runtime=""',
     'for candidate in "$runtime_parent"/sha256-*; do',
-    '  [ -d "$candidate" ] || continue',
+    '  [ -d "$candidate" ] && [ ! -L "$candidate" ] || continue',
     '  [ "$candidate" != "$current_runtime" ] || continue',
     `  [ -f "$candidate/${WSL_RUNTIME_READY_MARKER}" ] || continue`,
     '  if [ -z "$previous_runtime" ] || [ "$candidate" -nt "$previous_runtime" ]; then',
@@ -408,7 +423,7 @@ export const buildWslRuntimePruneScript = (runtimeId: string, t3Home: string | n
     "  fi",
     "done",
     'for candidate in "$runtime_parent"/sha256-*; do',
-    '  [ -d "$candidate" ] || continue',
+    '  [ -d "$candidate" ] && [ ! -L "$candidate" ] || continue',
     '  [ "$candidate" != "$current_runtime" ] || continue',
     '  [ "$candidate" != "$previous_runtime" ] || continue',
     '  ! runtime_in_use "$candidate" || continue',
@@ -447,13 +462,13 @@ const NODE_PTY_BINARY_MISSING_EXIT_CODE = 4;
 
 const formatNodePtyProbeFailureReason = (exitCode: number): string | null =>
   exitCode === NODE_PTY_BINARY_MISSING_EXIT_CODE
-    ? "WSL support is missing from this T3 Code build: the packaged Linux node-pty binary was not included. Install a build that includes WSL support."
+    ? "WSL support is missing from this Arclight Code build: the packaged Linux node-pty binary was not included. Install a build that includes WSL support."
     : null;
 
 // Capture login-shell PATH because the server launches provider CLIs by name.
 const RESOLVED_PATH_LINE = `printf 'resolvedPath:%s\\n' "$PATH"`;
 // wsl.exe --exec skips the profile, so the server only sees a profile-exported T3CODE_HOME if passed on.
-const T3_HOME_LINE = `printf 't3Home:%s\\n' "\${T3CODE_HOME:-}"`;
+const T3_HOME_LINE = `printf 't3Home:%s\\n' "\${ARCLIGHT_HOME:-\${T3CODE_HOME:-}}"`;
 
 const NODE_PTY_PROBE_SCRIPT = (
   linuxServerDir: string,

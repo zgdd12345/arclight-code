@@ -18,14 +18,13 @@ import {
   type VcsCreateWorktreeResult,
   type WorkspaceLayoutCommandsResult,
   type WorktreeLayoutCommandKind,
-  T3_PROJECT_FILE_NAME,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { flattenTemporaryWorktreeBranchName, isTemporaryWorktreeBranch } from "@t3tools/shared/git";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+import { readOptionalProjectConfig, readProjectConfig } from "../project/ProjectConfigLoader.ts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -208,7 +207,7 @@ export class TaskFolders extends Context.Service<
       projectId: ProjectId,
     ) => Effect.Effect<WorkspaceLayoutCommandsResult, TaskFolderError>;
   }
->()("t3/workspace/TaskFolders") {}
+>()("@zgdd12345/arclight-code/workspace/TaskFolders") {}
 
 const isTaskFolderError = Schema.is(TaskFolderError);
 
@@ -268,7 +267,7 @@ interface ClearedLayoutCommand {
 }
 
 const layoutRefusedDetail = (refusal: string) =>
-  `This project lays out its worktrees with its own command (worktreeLayout in ${T3_PROJECT_FILE_NAME}), ${refusal}`;
+  `This project lays out its worktrees with its own command (worktreeLayout in the project configuration), ${refusal}`;
 
 const failureDetail = (cause: unknown) =>
   typeof cause === "object" &&
@@ -380,12 +379,13 @@ const make = Effect.gen(function* () {
     (cause: unknown): TaskFolderError =>
       new TaskFolderError({ operation, detail: `${prefix}: ${failureDetail(cause)}`, cause });
 
-  // A project that lays its own thread folder out says so in its `t3.json`.
-  const projectFile = (projectRoot: string) =>
-    fileSystem.readFileString(path.join(projectRoot, T3_PROJECT_FILE_NAME)).pipe(
-      Effect.map(parseT3ProjectFile),
-      Effect.orElseSucceed(() => null),
-    );
+  const projectFile = Effect.fn("TaskFolders.projectFile")(
+    (root: string) => readOptionalProjectConfig(root).pipe(
+      Effect.map((loaded) => loaded?.config ?? null),
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    ),
+  );
   const worktreeLayout = (projectRoot: string) =>
     projectFile(projectRoot).pipe(Effect.map((config) => config?.worktreeLayout ?? null));
   /**
@@ -1702,12 +1702,18 @@ const make = Effect.gen(function* () {
     "TaskFolders.layoutCommands",
   )(function* (projectId) {
     const project = yield* readProject("read", projectId);
-    const layout = yield* worktreeLayout(path.resolve(project.workspaceRoot));
+    const loaded = yield* readProjectConfig(path.resolve(project.workspaceRoot)).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+      Effect.mapError(fail("read", "Could not load project worktree layout")),
+    );
+    const layout = loaded?.config.worktreeLayout;
     const declared = (["create", "remove"] as const).flatMap((kind) => {
       const command = layout?.[kind];
       return command === undefined ? [] : [{ kind, command }];
     });
     return {
+      ...(loaded === null ? {} : { fileName: loaded.name }),
       commands: yield* Effect.forEach(declared, ({ kind, command }) =>
         approvals
           .isApproved({ projectId, kind, command })

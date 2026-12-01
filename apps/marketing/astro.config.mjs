@@ -8,8 +8,12 @@ import { LOCALES } from "./src/i18n/locales.ts";
 // file tracking does not use this client.
 delete process.env.VP_RUN_NODE_CLIENT_PATH;
 
+// Astro reads this after loading the config, whenever it records an event, so it also covers
+// running `astro` directly.
+process.env.ASTRO_TELEMETRY_DISABLED ??= "1";
+
 export default defineConfig({
-  site: "https://t3.codes",
+  site: process.env.ARCLIGHT_SITE_URL,
   // Vercel 308s `/path/` to `/path` (see vercel.ts), so every internal link and canonical uses one form.
   trailingSlash: "never",
   // English stays unprefixed at `/`; see src/i18n/locales.ts for each locale's URL segment.
@@ -22,5 +26,8 @@ export default defineConfig({
   },
   server: {
     port: Number(process.env.PORT ?? 4173),
+  },
+  vite: {
+    server: { strictPort: true },
   },
 });

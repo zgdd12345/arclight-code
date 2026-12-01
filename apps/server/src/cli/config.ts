@@ -1,4 +1,6 @@
 import * as NetService from "@t3tools/shared/Net";
+import { configuredArclightHome } from "@t3tools/shared/arclightProduct";
+import { assertArclightHome, assertManagedPath } from "@t3tools/shared/arclightHomeOwnership";
 import {
   OtlpHeadersFromString,
   OtlpProtocol,
@@ -45,7 +47,7 @@ const hostFlag = Flag.String("host").pipe(
 );
 export const baseDirFlag = Flag.String("base-dir").pipe(
   Flag.withDescription(
-    "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME).",
+    "Explicit Arclight Code data directory; runtime state is stored under userdata (equivalent to ARCLIGHT_HOME).",
   ),
   Flag.optional,
 );
@@ -138,7 +140,7 @@ const EnvServerConfig = Config.all({
   ),
   port: Config.Port("T3CODE_PORT").pipe(Config.option, Config.map(Option.getOrUndefined)),
   host: Config.String("T3CODE_HOST").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  t3Home: Config.String("T3CODE_HOME").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  t3Home: configuredArclightHome.pipe(Config.map(Option.getOrUndefined)),
   devUrl: Config.URL("VITE_DEV_SERVER_URL").pipe(Config.option, Config.map(Option.getOrUndefined)),
   devAllowedOrigins: Config.String("T3CODE_DEV_ALLOWED_ORIGINS").pipe(
     Config.withDefault(""),
@@ -318,9 +320,9 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   const devAuthToken =
     mode === "web" && devUrl !== undefined ? yield* DevAuthTokenConfig : undefined;
   const explicitBaseDir = resolveOptionPrecedence(
-    normalizedFlags.baseDir,
+    normalizedFlags.baseDir.pipe(Option.filter((value) => value.trim().length > 0)),
     Option.fromUndefinedOr(env.t3Home),
-  ).pipe(Option.filter((value) => value.trim().length > 0));
+  );
   const baseDir = yield* resolveBaseDir(
     Option.getOrUndefined(
       resolveOptionPrecedence(explicitBaseDir, Option.fromUndefinedOr(bootstrap?.t3Home)),
@@ -330,6 +332,23 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   const cwd = path.resolve(yield* expandHomePath(rawCwd.trim()));
   const derivedPaths = yield* ServerConfig.deriveServerPaths(baseDir, devUrl, {
     baseDirIsExplicit: Option.isSome(explicitBaseDir),
+  });
+  yield* Effect.try({
+    try: () => {
+      assertArclightHome(baseDir);
+      for (const entry of [
+        derivedPaths.dbPath,
+        `${derivedPaths.dbPath}-wal`,
+        `${derivedPaths.dbPath}-shm`,
+        derivedPaths.settingsPath,
+        derivedPaths.secretsDir,
+        derivedPaths.attachmentsDir,
+        derivedPaths.logsDir,
+      ]) {
+        assertManagedPath(entry);
+      }
+    },
+    catch: (cause) => new CliError.UserError({ cause: cause instanceof Error ? cause.message : String(cause) }),
   });
   // An interactive CLI must not start over a discovered server. Lifetime locking
   // and supervisor handoff are separate; this preflight cannot arbitrate two starts.
@@ -345,13 +364,13 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
       (runtime.value.ownerId === undefined ||
         isServerOwnershipHeld(derivedPaths.serverRuntimeStatePath))
     ) {
-      // Bare `t3 pair` prefers a linked worktree's `.t3`, so always name this home.
+      // Bare `arclight pair` prefers a linked worktree's `.arclight`, so always name this home.
       const { command: pairCommand } = yield* resolveHostCliCommand("pair", [
         "--base-dir",
         baseDir,
       ]);
       return yield* new CliError.UserError({
-        cause: `A T3 Code server is already running for ${baseDir} (pid ${runtime.value.pid}, ${runtime.value.origin}). To open it, run \`${pairCommand}\` and open the pairing URL it prints. To start another server, stop this one first or use a different --base-dir.`,
+        cause: `An Arclight Code server is already running for ${baseDir} (pid ${runtime.value.pid}, ${runtime.value.origin}). To open it, run \`${pairCommand}\` and open the pairing URL it prints. To start another server, stop this one first or use a different --base-dir.`,
       });
     }
   }
@@ -422,7 +441,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     Option.fromUndefinedOr(bootstrap?.host),
   );
   // Private networks only, so clients learn a LAN address and prefer it over
-  // T3 Connect. `t3 service install` writes T3CODE_LAN=false for a new
+  // T3 Connect. `arclight service install` writes T3CODE_LAN=false for a new
   // service; one installed before T3CODE_LAN existed keeps listening.
   const lan = resolveOptionPrecedence(normalizedFlags.lan, Option.fromUndefinedOr(env.lan));
   const privateNetworkOnly =

@@ -4,7 +4,7 @@ interface MergeStorage {
 }
 
 const PROMPT_STASH_KEY = "t3code:prompt-stash:v2";
-const COMPOSER_DRAFTS_KEY = "t3code:composer-drafts:v1";
+const COMPOSER_DRAFTS_KEY = "arclight:composer-drafts:v1";
 const NOT_IMPORTED_KEYS = new Set([
   // Identifies one running install to the server; two apps must not share it.
   "t3.backgroundActivity.clientId",

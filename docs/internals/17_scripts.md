@@ -7,6 +7,7 @@ Repository and package scripts are written in TypeScript with Effect and `effect
 - **CLI parsing with `effect/cli`.** Define commands, flags, and positional args with `Command.make`, `Flag`, and `Argument` (validating values with `Flag.withSchema`). Do not hand-roll `process.argv` parsers or add third-party CLI parsers.
 - **Platform services over raw Node built-ins.** Use Effect platform services—`FileSystem.FileSystem`, `Path.Path`, `ChildProcess` / `ChildProcessSpawner`, `Config`, `Console`, and `HttpClient`—provided via `@effect/platform-node/NodeServices`. Do not import `node:fs`, `node:child_process`, or read `process.env` directly, and do not suppress `nodeBuiltinImport` unless an external API genuinely requires it (with an explicit `-- <reason>` comment).
 - **Scoped resources and typed errors.** Follow [Effect services](./02_effect-services.md): subpath namespace imports (`import * as Effect from "effect/Effect"`), `Schema.TaggedError` for failures, `Effect.fn("...")` for reusable steps, and `Effect.scoped` (such as `fs.makeTempDirectoryScoped`) so temporary directories and child processes always clean up.
+- **Silence CLI telemetry.** A script that runs a CLI with its own reporting turns it off: `EXPO_NO_TELEMETRY=1` for `expo`, `E2E_TELEMETRY_DISABLED=1` for `e2e`, `SRC_NO_TELEMETRY=1` for `src`. For Astro, [`apps/marketing/astro.config.mjs`](../../apps/marketing/astro.config.mjs) sets `ASTRO_TELEMETRY_DISABLED=1`. Expo and Astro ignore `DO_NOT_TRACK`.
 - **Importable and testable entrypoints.** Export the core Effect functions and guard CLI execution behind `if (import.meta.main)`:
 
   ```ts
@@ -22,4 +23,4 @@ Repository and package scripts are written in TypeScript with Effect and `effect
 
 ## Exceptions
 
-Thin bootstrap shims that run before dependencies exist (such as `scripts/install.sh` / `scripts/install.ps1` and the zero-dependency `scripts/npm-launcher/t3.mjs`) and e2e test files under `scripts/scenarios/` (which run under the `e2e` runner) do not use `effect/cli`.
+Thin bootstrap shims that run before dependencies exist (such as `scripts/install.sh` / `scripts/install.ps1` and the zero-dependency `scripts/npm-launcher/arclight.mjs`) and e2e test files under `scripts/scenarios/` (which run under the `e2e` runner) do not use `effect/cli`.

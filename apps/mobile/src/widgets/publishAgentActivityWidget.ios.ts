@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
+import Constants from "expo-constants";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import {
@@ -30,5 +31,10 @@ async function updateTimeline(
 ) {
   if (!requireOptionalNativeModule("ExpoWidgets")) return;
   const { default: widget } = await import("./AgentActivityWidget");
-  widget.updateTimeline(agentActivityWidgetTimeline(source, publishedAt, resolve));
+  const scheme = Constants.expoConfig?.scheme;
+  const urlScheme = Array.isArray(scheme) ? scheme[0] : scheme;
+  widget.updateTimeline(agentActivityWidgetTimeline(source, publishedAt, resolve).map((entry) => ({
+    ...entry,
+    props: { ...entry.props, ...(urlScheme === undefined ? {} : { urlScheme }) },
+  })));
 }

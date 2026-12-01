@@ -61,7 +61,7 @@ const WEB_ICON_TARGET_FILENAMES = {
   icon512Png: "icon-512x512.png",
 } as const;
 
-const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
+export const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
   development: {
     faviconIco: BRAND_ASSET_PATHS.developmentWebFaviconIco,
     favicon16Png: BRAND_ASSET_PATHS.developmentWebFavicon16Png,

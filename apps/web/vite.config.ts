@@ -11,14 +11,20 @@ import * as Hash from "effect/Hash";
 import pkg from "./package.json" with { type: "json" };
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
+import { ARCLIGHT_APP_ID } from "@t3tools/shared/arclightProduct";
 import { DEV_PROXIED_PATH_PREFIXES } from "@t3tools/shared/devProxy";
+import { isRelayTracingEnabled } from "@t3tools/shared/otelEnvironment";
 
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
-import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
+import {
+  DEFAULT_APP_BASE_NAME,
+  formatAppDisplayName,
+  resolveWebAppStageLabel,
+} from "./src/branding.logic";
 
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
@@ -35,9 +41,10 @@ const configuredRelayUrl = repoEnv.VITE_T3CODE_RELAY_URL?.trim() || "";
 const configuredClerkPublishableKey = repoEnv.VITE_CLERK_PUBLISHABLE_KEY?.trim() || "";
 const configuredClerkJwtTemplate = repoEnv.VITE_CLERK_JWT_TEMPLATE?.trim() || "";
 const configuredClerkCliOAuthClientId = repoEnv.VITE_CLERK_CLI_OAUTH_CLIENT_ID?.trim() || "";
-const configuredRelayTracingUrl = repoEnv.VITE_RELAY_OTLP_TRACES_URL?.trim() || "";
-const configuredRelayTracingDataset = repoEnv.VITE_RELAY_OTLP_TRACES_DATASET?.trim() || "";
-const configuredRelayTracingToken = repoEnv.VITE_RELAY_OTLP_TRACES_TOKEN?.trim() || "";
+const relayTracingEnv = isRelayTracingEnabled(repoEnv) ? repoEnv : undefined;
+const configuredRelayTracingUrl = relayTracingEnv?.VITE_RELAY_OTLP_TRACES_URL?.trim() || "";
+const configuredRelayTracingDataset = relayTracingEnv?.VITE_RELAY_OTLP_TRACES_DATASET?.trim() || "";
+const configuredRelayTracingToken = relayTracingEnv?.VITE_RELAY_OTLP_TRACES_TOKEN?.trim() || "";
 const configuredHostedAppChannel = process.env.VITE_HOSTED_APP_CHANNEL?.trim() || "";
 const configuredReleaseChannel =
   process.env.T3CODE_BUILT_DEV === "1" ? "dev" : process.env.VITE_RELEASE_CHANNEL?.trim() || "";
@@ -260,8 +267,66 @@ function bootstrapTitlePlugin(): Plugin {
         hostedAppChannel: configuredHostedAppChannel,
         development,
       });
-      const title = formatAppDisplayName({ baseName: "T3 Code", stageLabel });
+      const title = formatAppDisplayName({ baseName: DEFAULT_APP_BASE_NAME, stageLabel });
       return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+    },
+  };
+}
+
+function arclightAppLinksPlugin(): Plugin {
+  return {
+    name: "arclight-app-links",
+    apply: "build",
+    generateBundle() {
+      if (!repoEnv.ARCLIGHT_APP_HOST?.trim()) return;
+      const teamId = repoEnv.ARCLIGHT_APPLE_TEAM_ID?.trim();
+      const fingerprints = (repoEnv.ARCLIGHT_ANDROID_CERT_SHA256 ?? "")
+        .split(",")
+        .map((part) => part.trim().toUpperCase())
+        .filter(Boolean);
+      if (teamId && !/^[A-Z0-9]{10}$/.test(teamId)) {
+        throw new Error("ARCLIGHT_APPLE_TEAM_ID must be an Apple team identifier.");
+      }
+      if (
+        fingerprints.some((fingerprint) => !/^(?:[\dA-F]{2}:){31}[\dA-F]{2}$/.test(fingerprint))
+      ) {
+        throw new Error(
+          "ARCLIGHT_ANDROID_CERT_SHA256 must contain SHA-256 certificate fingerprints.",
+        );
+      }
+      const appIds = [ARCLIGHT_APP_ID, ARCLIGHT_APP_ID + ".dev", ARCLIGHT_APP_ID + ".preview"];
+      this.emitFile({
+        type: "asset",
+        fileName: ".well-known/apple-app-site-association.json",
+        source: JSON.stringify({
+          applinks: {
+            details: teamId
+              ? [
+                  {
+                    appIDs: appIds.map((id) => teamId + "." + id),
+                    components: [{ "/": "/threads/*" }],
+                  },
+                ]
+              : [],
+          },
+        }),
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: ".well-known/assetlinks.json",
+        source: JSON.stringify(
+          fingerprints.length === 0
+            ? []
+            : appIds.map((id) => ({
+                relation: ["delegate_permission/common.handle_all_urls"],
+                target: {
+                  namespace: "android_app",
+                  package_name: id,
+                  sha256_cert_fingerprints: fingerprints,
+                },
+              })),
+        ),
+      });
     },
   };
 }
@@ -294,6 +359,7 @@ export default defineConfig(({ command }) => {
     assetsInclude: ["**/*.wasm"],
     plugins: [
       bootstrapTitlePlugin(),
+      arclightAppLinksPlugin(),
       devCompressionPlugin(),
       chunkCycleGuardPlugin(),
       builtDev

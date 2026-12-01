@@ -1,6 +1,4 @@
-import { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL } from "./site";
-
-export type Platform = { os: "mac" | "win" | "linux" | "ios" | "android" };
+type Platform = { os: "mac" | "win" | "linux" | "ios" | "android" };
 
 export function detectPlatform(userAgent: string, maxTouchPoints: number): Platform | null {
   // Mobile checks come first: Android user agents contain "Linux" and iOS
@@ -12,11 +10,5 @@ export function detectPlatform(userAgent: string, maxTouchPoints: number): Platf
   // tells it apart from a Mac.
   if (/Mac/i.test(userAgent)) return { os: maxTouchPoints > 1 ? "ios" : "mac" };
   if (/Linux/i.test(userAgent)) return { os: "linux" };
-  return null;
-}
-
-export function getMobileStoreUrl(platform: Platform): string | null {
-  if (platform.os === "ios") return IOS_APP_STORE_URL;
-  if (platform.os === "android") return ANDROID_PLAY_STORE_URL;
   return null;
 }

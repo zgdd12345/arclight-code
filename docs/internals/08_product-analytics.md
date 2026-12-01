@@ -42,8 +42,19 @@ count as product use.
 - Delivery ([`AnalyticsService.ts`](../../apps/server/src/telemetry/AnalyticsService.ts)) attaches a
   UUID per event, backs off on failure, and drops batches after bounded retries so a stuck batch
   cannot loop forever.
-- Dev-runner servers and servers on CI runners disable telemetry (and relay tracing) by default so
-  they do not inflate install counts. CI detection is `isCiEnvironment` in
-  [`otelEnvironment.ts`](../../packages/shared/src/otelEnvironment.ts). An explicit
-  `T3CODE_TELEMETRY_ENABLED=true` overrides both defaults; a managed policy that denies telemetry
-  overrides everything.
+
+## Opt-in and opt-out
+
+- **No built-in receiver.** The source names no ingest host or key, so an unconfigured build cannot
+  report. Product analytics needs an explicit `T3CODE_TELEMETRY_ENABLED=true` plus
+  `T3CODE_TELEMETRY_HOST` and `T3CODE_TELEMETRY_KEY`; `DO_NOT_TRACK` and managed policy take
+  precedence.
+- **Relay tracing and mobile crash reports share one gate**, `isRelayTracingEnabled` in
+  [`otelEnvironment.ts`](../../packages/shared/src/otelEnvironment.ts). It needs the same opt-in, and
+  nothing overrides `DO_NOT_TRACK`, because that data goes to the relay operator. Browser and mobile
+  builds apply it before embedding a collector, so a build made without it cannot be opted in later.
+- **OTLP export goes to the user's own receiver**, so an endpoint is its only switch. A standard
+  `OTEL_EXPORTER_OTLP_*` variable set for another tool counts as one. `DO_NOT_TRACK` stops it from every
+  source, and `T3CODE_OTEL_SDK_DISABLED=false` lets it through.
+- The [telemetry inventory](../operations/06_telemetry-inventory.md) lists every outbound path and how to
+  recheck it. Update it when adding a path, upgrading an SDK it names, or merging upstream.

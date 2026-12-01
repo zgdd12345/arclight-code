@@ -1,84 +1,91 @@
-# Install T3 Code
+# Install Arclight Code
 
-T3 Code runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install T3 Code on the machine where your agents will run first.
+Arclight Code runs coding agents on your computer or server. Set it up on the machine where your agents will run.
 
-## Requirements
+## Run from source
 
-You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch T3 Code first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+Install [Git](https://git-scm.com/downloads) and [Vite+](https://viteplus.dev/guide/). Vite+ provides the project's pinned Node.js version. On Windows, use `git -c core.longpaths=true clone` for the clone command.
+
+```sh
+git clone https://github.com/zgdd12345/arclight-code.git
+cd arclight-code
+vp i
+vp run dev
+```
+
+Open the pairing URL printed in the terminal. For a remote development machine on your tailnet, start with `vp run dev --share` and open its printed pairing URL from your browser. See [development and local builds](../operations/00_development.md#running-dev-servers) for more options.
+
+Check [Arclight Code releases](https://github.com/zgdd12345/arclight-code/releases) for published packages.
 
 ## Command line
 
-Install the `t3` command to `~/.local/bin`:
+To use the Arclight Code CLI from your checkout, build it and run the entry point directly.
 
-```bash
-# macOS / Linux
-curl -fsSL https://t3.codes/install.sh | sh
+```sh
+vp run --filter @zgdd12345/arclight-code build
+vp exec node apps/server/dist/bin.mjs --help
 ```
 
-```powershell
-# Windows (PowerShell)
-irm https://t3.codes/install.ps1 | iex
-```
-
-Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin a version. To try once without installing, run `npx t3@latest` (requires Node.js; always runs the latest stable release).
+From the checkout, substitute `vp exec node apps/server/dist/bin.mjs` for `arclight` in CLI examples. The `t3` package on npm and the scripts at `t3.codes/install.sh` and `t3.codes/install.ps1` distribute upstream T3 Code.
 
 | Task                          | Command                                                                 |
 | ----------------------------- | ----------------------------------------------------------------------- |
-| Start server and open web app | `t3` (or `t3 ./my-project`)                                             |
-| Start server without browser  | `t3 serve`                                                              |
-| Set up remote access          | `t3 up` ([Remote access](./remote-access.md))                           |
-| Run in the background         | `t3 service install` ([Background service](./background-service.md))    |
-| Update                        | `t3 update`                                                             |
-| Reclaim database space        | `t3 doctor` ([Details](./background-service.md#reclaim-database-space)) |
-| Uninstall                     | `t3 uninstall`                                                          |
+| Start server and open web app | `arclight` (or `arclight ./my-project`)                                             |
+| Start server without browser  | `arclight serve`                                                              |
+| Set up remote access          | `arclight up` ([Remote access](./remote-access.md))                           |
+| Run in the background         | `arclight service install` ([Background service](./background-service.md))    |
+| Reclaim database space        | `arclight doctor` ([Details](./background-service.md#reclaim-database-space)) |
+| Uninstall                     | `arclight uninstall`                                                          |
 
-If `t3` reports a server is already running, connect with `t3 pair` or pass a separate `--base-dir`. Run `t3 --help` for all commands.
+If `arclight` reports a server is already running, connect with `arclight pair` or pass a separate `--base-dir`. Run `arclight --help` for all commands.
 
-### Intel Macs
+## Import a previous installation
 
-There is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](../operations/00_development.md#first-checkout)):
+Choose a fresh Arclight data directory and give the import command the old
+`userdata` directory containing `statev2.sqlite`.
 
-```bash
-git clone https://github.com/pingdotgg/t3code
-cd t3code && vp i && vp run build:desktop
-node apps/server/dist/bin.mjs
+```sh
+arclight data import "$HOME/.t3/userdata" --base-dir "$HOME/arclight-import" --include-settings
+arclight serve --base-dir "$HOME/arclight-import"
 ```
+
+The import takes a read-only SQLite snapshot and copies the attachments. The
+optional settings flag imports model and workspace preferences. Pair clients and
+authorize providers again. Imported scheduled tasks start disabled and can be
+enabled in Settings on the intended server. Keep your original installation and
+data available until you verify the copied threads and attachments.
+
+Arclight selects its directory from `--base-dir`, then `ARCLIGHT_HOME`, then
+the compatibility variable `T3CODE_HOME`. On Linux the default is
+`${XDG_STATE_HOME:-$HOME/.local/state}/arclight-code`. On macOS it is
+`~/Library/Application Support/arclight-code`. On Windows it is
+`%LOCALAPPDATA%\arclight-code`.
 
 ## Desktop app
 
-Download from [GitHub Releases](https://github.com/pingdotgg/t3code/releases) or install via a package manager:
+From your checkout, run `vp run dev:desktop` to open the Electron app. To build an installable desktop package, follow the [desktop artifact instructions](../operations/00_development.md#desktop-artifacts).
 
-| Platform                | Command                                                          |
-| ----------------------- | ---------------------------------------------------------------- |
-| macOS                   | `brew install --cask t3-code`                                    |
-| Windows                 | `winget install T3Tools.T3Code` or `scoop install extras/t3code` |
-| Debian / Ubuntu         | `sudo apt install ./T3-Code-*.deb`                               |
-| Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |
-| Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |
+The `t3-code` Homebrew cask, `T3Tools.T3Code` Winget package, and similar package-manager entries distribute [upstream T3 Code](https://github.com/pingdotgg/t3code/releases).
 
-- **Linux AppImage**: `chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage` (x86_64 and ARM64). `.deb` self-updates with a password prompt; update AUR packages via your AUR helper (`yay -Syu`).
-- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix rather than the in-app updater.
+### The `arclight` command
 
-### The `t3` command
+The desktop app bundles `arclight` and sets it up on first launch (manage anytime under **Settings → About → arclight command**). Use **Add to PATH** if needed, then open a new terminal.
 
-The desktop app bundles `t3` and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
-
-- **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
+- **Open a folder in the running desktop app**: Run `arclight app` (or `arclight app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T3 Code manages its own server runtime inside WSL automatically.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Arclight Code manages its own server runtime inside WSL automatically.
 
 ## Mobile app
 
-Install from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code) (QR codes are also in **Settings → About → Mobile app**). The mobile app connects to a server on another machine via [remote access](./remote-access.md).
+For Arclight Code, follow the [mobile source build guide](../../apps/mobile/README.md), or open your server's web panel in your phone's browser using [remote access](./remote-access.md).
 
-- Store builds work with both Stable and Nightly servers. Optional Android beta APKs are under [Android beta releases](https://github.com/pingdotgg/t3code/releases?q=android-beta-).
-- If the mobile app crashes on launch, open **Settings → Diagnostics** on the next launch to copy recent startup crash reports.
+T3 Tools publishes the upstream T3 Code app on the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) and [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code).
 
 ## Providers
 
-Open **Settings → Providers** (web or desktop), select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**.
+You need at least one installed, authenticated coding agent (provider) before starting a thread. Use the [Welcome page](./welcome-page.md) or open **Settings → Providers** on web or desktop. Select the environment and enable the providers you use. Installation and sign-in happen on the **environment's machine**.
 
 | Provider         | Install and authenticate                                                                                                 | Guide                                     |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
@@ -100,10 +107,10 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 
 ### Provider check timeouts
 
-If a working CLI times out during T3 Code's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
+If a working CLI times out during Arclight Code's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
+T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 arclight serve
 ```
 
 | Provider     | Environment variable                   |
@@ -122,8 +129,8 @@ T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serv
 
 ## Next steps
 
-- [User guide index](./README.md): overview of how T3 Code works.
-- [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
-- [Permission modes](./permission-modes.md): control when agents ask before acting.
-- [Remote access](./remote-access.md): connect from another device.
-- [Updating T3 Code](./updating.md): keep apps, servers, and providers up to date.
+- Learn how Arclight Code works in the [user guide](./README.md).
+- Start tasks and organize parallel work with [threads](./thread-sidebar.md).
+- Control when agents ask before acting with [permission modes](./permission-modes.md).
+- Connect from another device using [remote access](./remote-access.md).
+- Keep apps, servers, and providers current with the [update guide](./updating.md).

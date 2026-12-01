@@ -1,3 +1,4 @@
+import { PROJECT_FILE_NAMES } from "@t3tools/contracts";
 import { SettingsGroup } from "./SettingsGroup";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
@@ -486,12 +487,13 @@ export function SettingsRow({
         );
       }),
     );
+  const sourceFile = PROJECT_FILE_NAMES.find((name) => name === source);
   const inheritance: { state: SettingInheritanceState; summary: string } = mixed
     ? { state: "mixed", summary: gt("Mixed across selected environments") }
     : source === "project"
       ? { state: "overridden", summary: gt("Overridden for this project") }
-      : source === "t3.json"
-        ? { state: "inherited", summary: gt("Inherited from the repository's t3.json") }
+      : sourceFile !== undefined
+        ? { state: "inherited", summary: gt("Inherited from {fileName}", { fileName: sourceFile }) }
         : source === "environment" && scopedKeys.length > 0
           ? {
               state: "inherited",

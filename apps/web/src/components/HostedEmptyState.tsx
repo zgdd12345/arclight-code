@@ -1,16 +1,17 @@
 import { useAuth } from "@clerk/react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { T } from "gt-react";
+import { T, Var } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { APP_DISPLAY_NAME, DESKTOP_DOWNLOAD_URL } from "~/branding";
+import { APP_BASE_NAME, APP_DISPLAY_NAME } from "~/branding";
+import { INSTALL_GUIDE_URL } from "~/branding.logic";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { isElectron } from "../env";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { useRelayEnvironmentDiscovery } from "../state/environments";
-import { InstallT3Commands } from "./InstallT3Commands";
+import { CommandBlock } from "./CommandBlock";
 import { retryClerkLoad, useClerkLoadFailed } from "./clerk/clerkLoadFailure";
 import { useT3ConnectAuthPrompt } from "./clerk/useT3ConnectAuthPrompt";
 import { CloudEnvironmentConnectRows } from "./cloud/CloudEnvironmentConnectList";
@@ -46,7 +47,9 @@ export function HostedEmptyState() {
               ) : cloudEnabled ? (
                 <T>Your agents run on your computer.</T>
               ) : (
-                <T>Your agents run on your computer. Start T3 Code there first.</T>
+                <T>
+                  Your agents run on your computer. Start <Var>{APP_BASE_NAME}</Var> there first.
+                </T>
               )}
             </EmptyDescription>
           </EmptyHeader>
@@ -97,7 +100,7 @@ function T3ConnectSteps() {
         )}
       </SetupStep>
       <SetupStep number={2}>
-        <RunOnComputer command="t3 connect" />
+        <RunOnComputer command="arclight connect" />
         {isSignedIn ? (
           <div className="mt-4 space-y-1.5">
             <CloudEnvironmentConnectRows
@@ -132,7 +135,7 @@ function PairingSteps() {
   return (
     <>
       <SetupStep number={1}>
-        <RunOnComputer command="t3 pair" />
+        <RunOnComputer command="arclight pair" />
       </SetupStep>
       <SetupStep number={2}>
         <Button render={<Link to="/settings/connections" />} size="sm">
@@ -162,17 +165,21 @@ function RunOnComputer({ command }: { readonly command: string }) {
   return (
     <>
       <p>
-        <T>Run on your computer:</T>
+        <T>
+          <a
+            className="underline underline-offset-2 hover:text-foreground"
+            href={INSTALL_GUIDE_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            Set up Arclight Code
+          </a>{" "}
+          on your computer, then run:
+        </T>
       </p>
-      <InstallT3Commands command={command} className="mt-2" />
-      <a
-        className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-        href={DESKTOP_DOWNLOAD_URL}
-        target="_blank"
-        rel="noreferrer noopener"
-      >
-        <T>Or download the desktop app</T>
-      </a>
+      <div className="mt-2">
+        <CommandBlock command={command} />
+      </div>
     </>
   );
 }

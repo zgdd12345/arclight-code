@@ -1,10 +1,9 @@
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ProjectReadFileResult } from "@t3tools/contracts";
-import { DEFAULT_SERVER_SETTINGS, T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+import { decodeProjectConfig } from "@t3tools/shared/t3ProjectFile";
 
 import { m } from "../../i18n/messages";
 import { useEnvironmentServerConfig } from "../../state/entities";
@@ -41,26 +40,16 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const fileAccessPending = hasWorkspace && fileAccess.isPending;
   const t3ProjectFileQuery = useEnvironmentQuery(
     fileAccess.canReadFiles && hasWorkspace
-      ? projectEnvironment.readFile({
-          environmentId: project.environmentId,
-          input: {
-            cwd: project.workspaceRoot,
-            relativePath: T3_PROJECT_FILE_NAME,
-            allowMissing: true,
-          },
-        })
+      ? projectEnvironment.readConfigFile(project.environmentId, project.workspaceRoot)
       : null,
   );
-  const t3ProjectFileData = t3ProjectFileQuery.data as ProjectReadFileResult | null;
-  const t3ProjectFile =
-    t3ProjectFileData === null || t3ProjectFileData.exists === false || t3ProjectFileData.truncated
-      ? null
-      : parseT3ProjectFile(t3ProjectFileData.contents);
+  const t3ProjectFile = decodeProjectConfig(t3ProjectFileQuery.data);
   const projectSettings = resolveProjectSettings(
     serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
     project?.id ?? null,
     project,
-    t3ProjectFile,
+    t3ProjectFile?.config ?? null,
+    t3ProjectFile?.name,
   );
   const projectHasThreads = useProjectHasThreads(project);
   const defaultWorkspaceMode = isScratch

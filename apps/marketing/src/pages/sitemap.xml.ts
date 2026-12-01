@@ -7,30 +7,31 @@ import {
   type LocalizedPath,
   localizedHref,
 } from "../i18n/locales";
-import { absoluteUrl, STATIC_PAGES } from "../lib/seo";
+import { siteUrl, STATIC_PAGES } from "../lib/seo";
 
 // Each localized URL lists every translation plus x-default, as Google's sitemap hreflang format asks.
-const alternateLinks = (path: LocalizedPath) =>
+const alternateLinks = (path: LocalizedPath, site: URL) =>
   [
     ...LOCALES.map((entry) => ({ hreflang: entry.code, href: localizedHref(entry.code, path) })),
     { hreflang: "x-default", href: localizedHref(DEFAULT_LOCALE, path) },
   ]
     .map(
       (entry) =>
-        `    <xhtml:link rel="alternate" hreflang="${entry.hreflang}" href="${absoluteUrl(entry.href)}"/>`,
+        `    <xhtml:link rel="alternate" hreflang="${entry.hreflang}" href="${siteUrl(entry.href, site)}"/>`,
     )
     .join("\n");
 
-export const GET: APIRoute = () => {
+export const GET: APIRoute = ({ site }) => {
+  if (!site) return new Response(null, { status: 404 });
   const urls = STATIC_PAGES.flatMap((page) => {
     const path = page.path;
     if (!isLocalizedPath(path)) {
-      return [`  <url><loc>${absoluteUrl(path)}</loc><priority>${page.priority}</priority></url>`];
+      return [`  <url><loc>${siteUrl(path, site)}</loc><priority>${page.priority}</priority></url>`];
     }
-    const alternates = alternateLinks(path);
+    const alternates = alternateLinks(path, site);
     return LOCALES.map(
       (entry) =>
-        `  <url>\n    <loc>${absoluteUrl(localizedHref(entry.code, path))}</loc>\n    <priority>${page.priority}</priority>\n${alternates}\n  </url>`,
+        `  <url>\n    <loc>${siteUrl(localizedHref(entry.code, path), site)}</loc>\n    <priority>${page.priority}</priority>\n${alternates}\n  </url>`,
     );
   });
   const body = `<?xml version="1.0" encoding="UTF-8"?>

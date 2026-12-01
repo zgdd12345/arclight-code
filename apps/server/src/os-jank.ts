@@ -1,4 +1,5 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { defaultArclightHome } from "@t3tools/shared/arclightProduct";
 import {
   buildEnvironmentCaptureCommand,
   extractEnvironmentValues,
@@ -276,7 +277,12 @@ export const expandHomePath = Effect.fn(function* (input: string) {
 export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
   const { join, resolve } = yield* Path.Path;
   if (!raw || raw.trim().length === 0) {
-    return join(yield* HostProcess.HomeDirectory, ".t3");
+    return defaultArclightHome(
+      join,
+      yield* HostProcess.Platform,
+      yield* HostProcess.HomeDirectory,
+      yield* HostProcess.Environment,
+    );
   }
   return resolve(yield* expandHomePath(raw.trim()));
 });

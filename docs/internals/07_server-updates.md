@@ -14,6 +14,26 @@ launcher protocol unless impossible, and validate protocol compatibility during 
 Installations use exact versions and stage/preflight before publishing an immutable runtime so
 restarts never depend on npm cache eviction or a moving tag.
 
+## Release source
+
+Every install and update path resolves to this project's own releases. Upstream T3 Code builds report
+product events by default, so a path that installs one turns telemetry back on.
+
+- **One set of coordinates.** The CLI, service install, server self-update, SSH launches, and mobile
+  release checks read [`arclightProduct.ts`](../../packages/shared/src/arclightProduct.ts) through
+  [`cliRelease.ts`](../../packages/shared/src/cliRelease.ts). `scripts/install.sh`,
+  `scripts/install.ps1`, and `scripts/npm-launcher/` run before dependencies exist and repeat the
+  repository name, so change them together. WSL backends use the archive bundled in the desktop app.
+- **Never hand out upstream commands.** Copyable commands and error text name the `arclight` CLI or
+  the `ARCLIGHT_CLI_PACKAGE` npm package. `npx t3` or `t3 update` fetches a different product, and on
+  a machine with both installed it acts on the wrong one.
+- **Hosts download, clients only ask.** A client sends a target version and the host's own build picks
+  the source, so updating a connected upstream host still installs upstream.
+- **Desktop feeds are fixed at build time** from `T3CODE_DESKTOP_UPDATE_REPOSITORY` or
+  `GITHUB_REPOSITORY`. A build with neither has no feed and never checks.
+- **Mirrors.** `T3CODE_RELEASE_BASE_URL` replaces the download base. A managed policy's update mirror
+  outranks it for `arclight update` and server updates.
+
 ## Commit boundary and database rollback
 
 1. Record the pending update durably (atomic rename + fsync) before stopping the old child.

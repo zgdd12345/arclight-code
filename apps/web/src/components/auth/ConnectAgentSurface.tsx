@@ -19,6 +19,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
+import { APP_BASE_NAME } from "~/branding";
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
 import { runPrimaryHttp } from "~/lib/runtime";
 import { cn } from "~/lib/utils";
@@ -260,7 +261,7 @@ export function McpConsent({
     pending === null &&
     access !== null &&
     resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  // A code from "Use T3 Code in another app" names its level, so the page does not ask again.
+  // A code from the MCP setup dialog names its level, so the page does not ask again.
   const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
   const approveLevel = codeAccess ?? access;
 
@@ -351,8 +352,8 @@ export function McpConsent({
             />
             <p className="text-xs text-muted-foreground">
               <T>
-                Get one from Use T3 Code in another app (MCP), Settings → Sharing & access, or{" "}
-                <code>t3 auth pairing create</code> on this machine.
+                Get one from Use <Var>{APP_BASE_NAME}</Var> in another app (MCP), Settings → Sharing
+                &amp; access, or <code>t3 auth pairing create</code> on this machine.
               </T>
             </p>
           </div>

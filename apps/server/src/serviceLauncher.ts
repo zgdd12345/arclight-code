@@ -1,6 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off
 // @effect-diagnostics globalTimers:off
 // The launcher must survive unloadable server versions; use Node built-ins without Effect.
+import { assertArclightHome, assertManagedPath } from "@t3tools/shared/arclightHomeOwnership";
+import { ARCLIGHT_RUNTIME_DIRECTORY, ARCLIGHT_RUNTIME_MARKER } from "@t3tools/shared/arclightProduct";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -75,13 +77,13 @@ interface ManagedChild {
 }
 
 const runtimePaths = (baseDir: string, version: string) => {
-  const versionDir = NodePath.join(baseDir, "runtime", "versions", version);
+  const versionDir = NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, "versions", version);
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
-  const executableName = process.platform === "win32" ? "t3.exe" : "t3";
+  const executableName = process.platform === "win32" ? "arclight.exe" : "arclight";
   return {
     versionDir,
     entryPath: NodePath.join(versionDir, executableName),
-    sentinelPath: NodePath.join(versionDir, ".install-complete"),
+    sentinelPath: NodePath.join(versionDir, ARCLIGHT_RUNTIME_MARKER),
   };
 };
 
@@ -204,7 +206,7 @@ async function serviceUnitFromEnvironment(
   if (unitName.endsWith(".xml")) {
     const localAppData = env.LOCALAPPDATA?.trim();
     if (!localAppData) return undefined;
-    const path = NodePath.win32.join(localAppData, "t3code", unitName);
+    const path = NodePath.win32.join(localAppData, "arclight-code", unitName);
     const taskName = serviceTaskName(env.USERDOMAIN ?? "", env.USERNAME ?? "");
     return { path, reload: () => registerServiceTask(path, taskName) };
   }
@@ -257,9 +259,9 @@ async function serviceUnitFromEnvironment(
 // Only the version segment changes, so quoted or escaped paths stay as rendered.
 // The launch agent's PATH names a versions directory without the executable; leave it.
 const SERVICE_UNIT_PROGRAMS = [
-  /^(ExecStart=.*?[\\/]runtime[\\/]versions[\\/])([^\\/\s"]+)([\\/]t3)(?=["\s])/m,
-  /(<string>[^<]*?[\\/]runtime[\\/]versions[\\/])([^\\/<]+)([\\/]t3<\/string>\s*<string>__service-launcher<\/string>)/,
-  /(<Arguments>--headless "[^"<]*?[\\/]runtime[\\/]versions[\\/])([^\\/"<]+)([\\/]t3\.exe" "__service-launcher")/,
+  /^(ExecStart=.*?[\\/]arclight-runtime[\\/]versions[\\/])([^\\/\s"]+)([\\/]arclight)(?=["\s])/m,
+  /(<string>[^<]*?[\\/]arclight-runtime[\\/]versions[\\/])([^\\/<]+)([\\/]arclight<\/string>\s*<string>__service-launcher<\/string>)/,
+  /(<Arguments>--headless "[^"<]*?[\\/]arclight-runtime[\\/]versions[\\/])([^\\/"<]+)([\\/]arclight\.exe" "__service-launcher")/,
 ] as const;
 
 /**
@@ -317,7 +319,7 @@ const DB_FILE_SUFFIXES = ["", "-wal", "-shm"] as const;
 const RESTORE_MARKER = ".restore-pending";
 
 const databaseBackupDir = (baseDir: string, updateId: string) =>
-  NodePath.join(baseDir, "runtime", "db-backup", updateId);
+  NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, "db-backup", updateId);
 
 const databaseBackupFile = (backupDir: string, suffix: (typeof DB_FILE_SUFFIXES)[number]) =>
   NodePath.join(backupDir, suffix === "" ? "database" : `database${suffix}`);
@@ -334,6 +336,7 @@ async function pathExists(target: string): Promise<boolean> {
 
 const MANAGED_SERVICE_ENV_NAMES = new Set([
   "PATH",
+  "ARCLIGHT_HOME",
   "T3CODE_HOME",
   "T3_BOOT_SERVICE_UNIT",
   SERVICE_LAUNCHER_CONTEXT_ENV,
@@ -494,7 +497,7 @@ export async function databaseBackupBlocker(
   probe: Partial<BackupSpaceProbe> = {},
 ): Promise<string | undefined> {
   const { readFreeBytes, canClone } = { ...filesystemBackupSpaceProbe, ...probe };
-  const backupRoot = NodePath.join(baseDir, "runtime", "db-backup");
+  const backupRoot = NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, "db-backup");
   await NodeFSP.mkdir(backupRoot, { recursive: true, mode: 0o700 });
   if (await isNoCopyOnWrite(dbPath)) await markNoCopyOnWrite(backupRoot);
   await removeAbandonedBackupCopies(backupRoot);
@@ -742,8 +745,10 @@ async function replaceFileDurably(filePath: string, contents: string | Uint8Arra
 async function runtimeExists(baseDir: string, version: string): Promise<boolean> {
   const paths = runtimePaths(baseDir, version);
   try {
+    assertManagedPath(paths.versionDir);
+    assertManagedPath(paths.sentinelPath);
     const [entry, sentinel] = await Promise.all([
-      NodeFSP.stat(paths.entryPath),
+      NodeFSP.lstat(paths.entryPath),
       NodeFSP.readFile(paths.sentinelPath, "utf8"),
     ]);
     return entry.isFile() && sentinel.trim() === version;
@@ -804,10 +809,10 @@ async function terminateChild(
 }
 
 /** Task Scheduler names are machine-wide, so each Windows account runs its own task. */
-export const serviceTaskName = (domain: string, userName: string) => `t3code-${domain}-${userName}`;
+export const serviceTaskName = (domain: string, userName: string) => `arclight-code-${domain}-${userName}`;
 
 export const serviceLauncherLockPath = (baseDir: string) =>
-  NodePath.join(baseDir, "runtime", SERVICE_LAUNCHER_LOCK_FILE);
+  NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_LAUNCHER_LOCK_FILE);
 
 // An exclusive SQLite transaction, like the server's owner lock: the OS drops it when the holder dies.
 async function tryAcquireSqliteLock(
@@ -834,7 +839,7 @@ export async function serviceLauncherIsRunning(lockPath: string): Promise<boolea
 }
 
 const servingLockPath = (baseDir: string) =>
-  NodePath.join(baseDir, "runtime", SERVICE_SERVING_LOCK_FILE);
+  NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_SERVING_LOCK_FILE);
 
 /** Whether a launcher has, or is about to start, a server for this home. An idle one does not. */
 export const serviceLauncherIsServing = (baseDir: string): Promise<boolean> =>
@@ -896,9 +901,9 @@ export async function stateDirOwned(baseDir: string): Promise<boolean> {
 }
 
 const stopMarkerPath = (baseDir: string) =>
-  NodePath.join(baseDir, "runtime", SERVICE_STOP_MARKER_FILE);
+  NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_STOP_MARKER_FILE);
 const restartPendingPath = (baseDir: string) =>
-  NodePath.join(baseDir, "runtime", SERVICE_RESTART_PENDING_FILE);
+  NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_RESTART_PENDING_FILE);
 
 export class Launcher {
   readonly #baseDir: string;
@@ -947,7 +952,7 @@ export class Launcher {
     this.#lockPath = options.lockPath;
     // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
     this.#stopChildOverIpc = options.stopChildOverIpc ?? process.platform === "win32";
-    this.#statePath = NodePath.join(baseDir, "runtime", SERVICE_STATE_FILE);
+    this.#statePath = NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_STATE_FILE);
     this.#state = state;
   }
 
@@ -984,7 +989,7 @@ export class Launcher {
       const lock = await tryAcquireSqliteLock(lockPath);
       if (lock !== undefined) return lock;
       if (attempt >= LOCK_ATTEMPTS) {
-        throw new Error("Another T3 Code service launcher still runs for this T3 home.");
+        throw new Error("Another Arclight Code service launcher still runs for this data directory.");
       }
       await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
     }
@@ -1089,7 +1094,7 @@ export class Launcher {
     ]);
     const free = Math.min(...available);
     return free < MIN_SERVICE_START_FREE_BYTES
-      ? `T3 Code needs at least ${MIN_SERVICE_START_FREE_BYTES} bytes free before starting the server; ${free} bytes available.`
+      ? `Arclight Code needs at least ${MIN_SERVICE_START_FREE_BYTES} bytes free before starting the server; ${free} bytes available.`
       : undefined;
   }
 
@@ -1520,7 +1525,7 @@ export class Launcher {
     }
     this.#releaseServing();
     this.#log(
-      "[service-launcher] Another T3 Code server owns this T3 home. This service starts again once it stops.\n",
+      "[service-launcher] Another Arclight Code server owns this data directory. This service starts again once it stops.\n",
     );
     this.#stateDirFreeProbes = 0;
     // The interval also keeps Node alive: signal listeners alone do not.
@@ -1544,7 +1549,7 @@ export class Launcher {
     if (this.#stateDirFreeProbes < 2) return;
     this.#clearTimer();
     await this.#claimServing();
-    this.#log("[service-launcher] The T3 home is free again. Starting the server.\n");
+    this.#log("[service-launcher] The data directory is free again. Starting the server.\n");
     const update = this.#state.update;
     if (update?.status === "pending") await this.#startTrial(update);
     else await this.#startChild(this.#state.activeVersion, "active", update);
@@ -1587,10 +1592,11 @@ export interface LauncherOptions {
 }
 
 export async function main(options: LauncherOptions = {}): Promise<void> {
-  const baseDir = options.baseDir ?? process.env.T3CODE_HOME;
+  const baseDir = options.baseDir ?? (process.env.ARCLIGHT_HOME?.trim() || process.env.T3CODE_HOME?.trim());
   if (baseDir === undefined || baseDir.trim() === "") {
-    throw new Error("T3CODE_HOME is required by the T3 Code service launcher.");
+    throw new Error("ARCLIGHT_HOME is required by the Arclight Code service launcher.");
   }
+  assertArclightHome(baseDir);
   const output =
     options.logFile === undefined ? undefined : NodeFS.openSync(options.logFile, "a", 0o600);
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
@@ -1603,11 +1609,12 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
     // changes only what the server gets.
     const managerEnvironment = {
       ...process.env,
+      ARCLIGHT_HOME: baseDir,
       T3CODE_HOME: baseDir,
       ...(options.serviceUnit === undefined ? {} : { [SERVICE_UNIT_ENV]: options.serviceUnit }),
     };
     const environment = await readServiceEnvironment(baseDir, managerEnvironment);
-    const statePath = NodePath.join(baseDir, "runtime", SERVICE_STATE_FILE);
+    const statePath = NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_STATE_FILE);
     const contents = await NodeFSP.readFile(statePath, "utf8");
     let state = parseServiceState(contents);
     if (state === undefined) {

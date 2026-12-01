@@ -751,7 +751,6 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       : [
           yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 0 }),
           yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 1 }),
-          legacyCheckpointRef(id, 0),
         ];
     for (const ref of refs) yield* command(repo, ["update-ref", ref, "HEAD"]);
     return refs;
@@ -761,7 +760,7 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       .execute({
         operation: "cleanup-test.list-checkpoints",
         cwd: repo,
-        args: ["for-each-ref", "--format=%(refname)", "refs/t3/"],
+        args: ["for-each-ref", "--format=%(refname)", "refs/t3/", "refs/arclight/"],
         maxOutputBytes: 16 * 1024 * 1024,
       })
       .pipe(Effect.map(({ stdout }) => stdout.trim().split("\n").filter(Boolean).sort()));
@@ -775,10 +774,14 @@ describe("checkpoint ref cleanup", () => {
         const { service, repo, worktree, command, addThread, listRefs } =
           yield* checkpointCleanupFixture();
         const deleted = yield* addThread("deleted", { deleted: true });
-        yield* addThread("imported-deleted", { deleted: true, legacyOnly: true });
+        const imported = yield* addThread("imported-deleted", { deleted: true, legacyOnly: true });
+        const upstreamV2 = deleted[0]!.replace("refs/arclight/", "refs/t3/");
+        yield* command(repo, ["update-ref", upstreamV2, "HEAD"]);
         const active = yield* addThread("active");
         const retained = [
           ...active,
+          ...imported,
+          upstreamV2,
           ...(yield* addThread("archived", { archived: true })),
           legacyCheckpointRef("unknown-owner", 0),
         ];

@@ -1,4 +1,7 @@
 import {
+  ARCLIGHT_PROJECT_FILE_NAME,
+  PROJECT_FILE_NAMES,
+  type ProjectFileName,
   DEFAULT_SERVER_SETTINGS,
   PROJECT_FILE_BACKED_SETTINGS,
   type ProjectFileBackedSettingKey,
@@ -26,7 +29,7 @@ import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface InheritanceLayer {
-  readonly key: "project" | "environment" | "t3.json" | "built-in";
+  readonly key: "project" | "environment" | ProjectFileName | "built-in";
   readonly label: string;
   readonly value: string;
   readonly effective: boolean;
@@ -150,15 +153,14 @@ export function settingInheritanceLayers(
     set: environmentSet,
   });
   if (fileBacked && target.projectId !== null) {
+    const file = PROJECT_FILE_NAMES.find((name) => name === source);
+    const name = file ?? ARCLIGHT_PROJECT_FILE_NAME;
     layers.push({
-      key: "t3.json",
-      label: "t3.json",
-      value:
-        source === "t3.json"
-          ? formatValue(key, target.settings[key], resolve)
-          : resolve(msg("Inherits")),
-      effective: source === "t3.json",
-      set: source === "t3.json",
+      key: name,
+      label: name,
+      value: file ? formatValue(key, target.settings[key], resolve) : resolve(msg("Inherits")),
+      effective: file !== undefined,
+      set: file !== undefined,
     });
   }
   // File-backed defaults come from the resolver, not the schema's decoded null.

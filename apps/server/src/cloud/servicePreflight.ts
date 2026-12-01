@@ -1,5 +1,6 @@
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import { ARCLIGHT_INSTALL_SCRIPT_BASE_URL } from "@t3tools/shared/arclightProduct";
 import * as Schema from "effect/Schema";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -47,13 +48,13 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      // A stale `t3` earlier on PATH (an old npm/nvm global) makes `t3 service install`
+      // A stale `arclight` earlier on PATH (an old npm/nvm global) makes `arclight service install`
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but t3@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, install this exact CLI: \`curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=${version} sh\`.`,
-        `Check that \`t3 --version\` prints ${version} and that \`which -a t3\` lists no older t3 (such as an npm or nvm install) first, then run \`~/.local/bin/t3 service install\` (the installer's default path).`,
-        "Updating the desktop app does not update this CLI, and `t3 service update` only repairs the service with whichever CLI runs it.",
+        `The installed service launcher speaks protocol ${launcherProtocol}, but arclight@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `On the server machine, install this exact CLI: \`curl -fsSL ${ARCLIGHT_INSTALL_SCRIPT_BASE_URL}.sh | T3CODE_VERSION=${version} sh\`.`,
+        `Check that \`arclight --version\` prints ${version} and that \`which -a arclight\` lists no older arclight (such as an npm or nvm install) first, then run \`~/.local/bin/arclight service install\` (the installer's default path).`,
+        "Updating the desktop app does not update this CLI, and `arclight service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
     };
   }
@@ -63,7 +64,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `Could not read this database to confirm t3@${version} supports it.`,
+      reason: `Could not read this database to confirm arclight@${version} supports it.`,
     };
   }
   const newer = recorded
@@ -73,7 +74,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `This database has migrations that t3@${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running t3@${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
+      reason: `This database has migrations that arclight@${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running arclight@${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
     };
   }
 
@@ -128,6 +129,22 @@ export const runStagedServicePreflight = Effect.fn("cloud.service_preflight.run_
   }) {
     const step = "running the staged service preflight";
     const command = pinnedRuntimeCommand(input.runtime);
+    const identityStep = "verifying the staged Arclight runtime";
+    const identity = yield* input.runner
+      .run({
+        command: command.command,
+        args: [...command.args, "--version"],
+        timeout: "30 seconds",
+      })
+      .pipe(
+        Effect.mapError((cause) => new PinnedRuntimeInstallError({ step: identityStep, cause })),
+      );
+    if (identity.code !== 0 || identity.stdout.trim() !== "arclight v" + input.targetVersion) {
+      return yield* new PinnedRuntimeInstallError({
+        step: identityStep,
+        cause: new Error("Expected the Arclight runtime at version " + input.targetVersion),
+      });
+    }
     const result = yield* input.runner
       .run({
         command: command.command,

@@ -2,7 +2,9 @@ import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import {
+  ARCLIGHT_PROJECT_FILE_NAME,
   AuthSettingsWriteScope,
+  type ProjectFileName,
   type EnvironmentId,
   type ProjectScript,
   type T3ProjectFileScript,
@@ -69,6 +71,7 @@ interface ProjectScriptsControlProps {
   environmentId: EnvironmentId;
   scripts: ReadonlyArray<ProjectScript>;
   fileScripts?: ReadonlyArray<T3ProjectFileScript>;
+  fileName?: ProjectFileName;
   onActionsMenuOpen?: () => void;
   preferredScriptId?: string | null;
   onRunScript?: ((script: ProjectScript) => void) | undefined;
@@ -87,6 +90,7 @@ export default function ProjectScriptsControl({
   environmentId,
   scripts,
   fileScripts = NO_FILE_SCRIPTS,
+  fileName = ARCLIGHT_PROJECT_FILE_NAME,
   onActionsMenuOpen,
   preferredScriptId = null,
   onRunScript,
@@ -185,7 +189,7 @@ export default function ProjectScriptsControl({
       <MenuGroup>
         <MenuGroupLabel>
           <T>
-            From <Var>t3.json</Var>
+            From <Var>{fileName}</Var>
           </T>
         </MenuGroupLabel>
         {importableScripts.map((fileScript) => (
@@ -199,7 +203,7 @@ export default function ProjectScriptsControl({
             <MenuShortcut>
               <DownloadIcon
                 className="size-3.5"
-                aria-label={gt("Import", { $context: "verb, import an action from t3.json" })}
+                aria-label={gt("Import", { $context: "verb, import an action from project configuration" })}
               />
             </MenuShortcut>
           </MenuItem>

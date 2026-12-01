@@ -120,6 +120,7 @@ export const WorkspaceLayoutCommandsInput = Schema.Struct({
 export type WorkspaceLayoutCommandsInput = typeof WorkspaceLayoutCommandsInput.Type;
 
 export const WorkspaceLayoutCommandsResult = Schema.Struct({
+  fileName: Schema.optionalKey(Schema.Literals(["arclight.json", "t3.json"])),
   /** Empty for a project that declares no `worktreeLayout`. */
   commands: Schema.Array(WorktreeLayoutCommand),
 });

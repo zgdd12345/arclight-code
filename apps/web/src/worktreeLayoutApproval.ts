@@ -1,7 +1,9 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
+  T3_PROJECT_FILE_NAME,
   AuthFilesystemReadScope,
+  type ProjectFileName,
   AuthTerminalOperateScope,
   type EnvironmentId,
   type ProjectId,
@@ -19,6 +21,7 @@ export interface WorktreeLayoutApprovalRequest {
   /** Names this request, so an answer reaches only the request whose commands were on screen. */
   readonly id: number;
   readonly projectTitle: string;
+  readonly fileName: ProjectFileName;
   /** The commands that need approval, with the exact text that will be approved. */
   readonly commands: ReadonlyArray<WorktreeLayoutCommand>;
 }
@@ -117,7 +120,7 @@ export async function ensureWorktreeLayoutApproved(input: {
       ),
     };
   }
-  if (!(await requestWorktreeLayoutApproval({ projectTitle: input.projectTitle, commands }))) {
+  if (!(await requestWorktreeLayoutApproval({ projectTitle: input.projectTitle, fileName: read.value.fileName ?? T3_PROJECT_FILE_NAME, commands }))) {
     return { status: "cancelled" };
   }
   const approved = await runAtomCommand(

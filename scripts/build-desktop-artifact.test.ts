@@ -569,6 +569,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       );
 
       assert.nestedPropertyVal(linux, "linux.desktop.entry.StartupWMClass", "com.t3tools.T3Code");
+      assert.propertyVal(linux, "artifactName", "Arclight-Code-${version}-${arch}.${ext}");
     }),
   );
 
@@ -600,26 +601,34 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }),
   );
 
-  it.effect("names updatable AppImages without a version and apart per channel", () =>
-    Effect.gen(function* () {
-      const appImageName = (version: string) =>
-        createBuildConfig("linux", "AppImage", version, false, false, undefined, undefined).pipe(
-          Effect.map((config) => (config.appImage as { artifactName: string }).artifactName),
+  it.effect(
+    "uses versionless AppImage names for each channel and preserves upstream AUR names",
+    () =>
+      Effect.gen(function* () {
+        const appImageName = (version: string, repository: string) =>
+          createBuildConfig("linux", "AppImage", version, false, false, undefined, undefined).pipe(
+            Effect.map((config) => (config.appImage as { artifactName: string }).artifactName),
+            Effect.provide(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: repository } }),
+              ),
+            ),
+          );
+
+        assert.equal(
+          yield* appImageName("0.0.37", "zgdd12345/arclight-code"),
+          "Arclight-Code-${arch}.${ext}",
         );
-
-      const stable = yield* appImageName("0.0.37");
-      const nightly = yield* appImageName("0.0.38-nightly.20261026.3740");
-
-      assert.notInclude(stable, "${version}");
-      assert.notInclude(nightly, "${version}");
-      assert.notEqual(stable, nightly);
-    }).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "pingdotgg/t3code" } }),
-        ),
-      ),
-    ),
+        assert.equal(
+          yield* appImageName("0.0.38-nightly.20261026.3740", "zgdd12345/arclight-code"),
+          "Arclight-Code-Nightly-${arch}.${ext}",
+        );
+        assert.equal(yield* appImageName("0.0.37", "pingdotgg/t3code"), "T3-Code-${arch}.${ext}");
+        assert.equal(
+          yield* appImageName("0.0.38-nightly.20261026.3740", "pingdotgg/t3code"),
+          "T3-Code-Nightly-${arch}.${ext}",
+        );
+      }),
   );
 
   it.effect("declares Calendar and Apple Events access for hosted commands in macOS builds", () =>

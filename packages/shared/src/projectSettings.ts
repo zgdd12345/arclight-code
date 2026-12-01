@@ -11,6 +11,8 @@ import {
   type ResolvedServerSettings,
   type ServerSettings,
   type T3ProjectFile,
+  T3_PROJECT_FILE_NAME,
+  type ProjectFileName,
   type ThreadEnvMode,
   type WorktreeCleanupRules,
 } from "@t3tools/contracts";
@@ -18,7 +20,7 @@ import { readCustomModelEntries } from "./model.ts";
 import { normalizeProjectPathForComparison } from "./path.ts";
 import { fallbackTextGenerationModelSelection } from "./serverSettings.ts";
 
-export type ProjectSettingSource = "environment" | "project" | "t3.json";
+export type ProjectSettingSource = "environment" | "project" | ProjectFileName;
 
 export type ProjectSettingSources = Readonly<
   Record<ProjectScopedServerSettingKey, ProjectSettingSource>
@@ -62,26 +64,29 @@ export function resolveProjectSettings(
   projectId: ProjectId | null,
   project: LegacyProjectSettingsFields | null | undefined,
   projectFile: T3ProjectFile | null,
+  fileName?: ProjectFileName,
 ): ResolvedProjectSettings<ResolvedServerSettings>;
 export function resolveProjectSettings(
   settings: ServerSettings,
   projectId: ProjectId | null,
   project?: LegacyProjectSettingsFields | null,
   projectFile?: T3ProjectFile | null,
+  fileName: ProjectFileName = T3_PROJECT_FILE_NAME,
 ): ResolvedProjectSettings {
   const resolved = resolveProjectOverrides(settings, projectId, project);
-  return projectFile === undefined ? resolved : applyProjectFile(resolved, projectFile);
+  return projectFile === undefined ? resolved : applyProjectFile(resolved, projectFile, fileName);
 }
 
 function applyProjectFile(
   resolved: ResolvedProjectSettings,
   projectFile: T3ProjectFile | null,
+  fileName: ProjectFileName,
 ): ResolvedProjectSettings {
   let effective: Record<string, unknown> | null = null;
   let sources: Record<ProjectScopedServerSettingKey, ProjectSettingSource> | null = null;
   for (const key of Object.keys(PROJECT_FILE_BACKED_SETTINGS) as ProjectFileBackedSettingKey[]) {
     if (resolved.settings[key] !== null) continue;
-    const { value, source } = resolveProjectFileBackedSetting(key, null, projectFile);
+    const { value, source } = resolveProjectFileBackedSetting(key, null, projectFile, fileName);
     effective ??= { ...resolved.settings };
     sources ??= { ...resolved.sources };
     effective[key] = value;
@@ -96,6 +101,7 @@ export function resolveProjectFileBackedSetting<K extends ProjectFileBackedSetti
   key: K,
   setting: ServerSettings[K],
   projectFile: T3ProjectFile | null,
+  fileName: ProjectFileName = T3_PROJECT_FILE_NAME,
 ): { value: ResolvedServerSettings[K]; source: ProjectSettingSource } {
   if (setting !== null) {
     return { value: setting as ResolvedServerSettings[K], source: "environment" };
@@ -104,7 +110,7 @@ export function resolveProjectFileBackedSetting<K extends ProjectFileBackedSetti
   const fromFile = projectFile?.[field] as ResolvedServerSettings[K] | undefined;
   return fromFile === undefined
     ? { value: builtIn as ResolvedServerSettings[K], source: "environment" }
-    : { value: fromFile, source: "t3.json" };
+    : { value: fromFile, source: fileName };
 }
 
 function resolveProjectOverrides(

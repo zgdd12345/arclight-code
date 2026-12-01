@@ -1,7 +1,7 @@
-# T3 Code Mobile
+# Arclight Code Mobile
 
 > [!NOTE]
-> To install the released app from the App Store or Google Play, see [Mobile app](../../docs/user/install.md#mobile-app). This guide covers building it from source.
+> This guide covers building Arclight Code from source. See [Mobile app](../../docs/user/install.md#mobile-app) for the mobile browser and upstream store options.
 
 ## Quickstart
 
@@ -10,9 +10,9 @@
 
 This app has three variants:
 
-- `development`: Expo dev client, installable side-by-side as `T3 Code Dev`
-- `preview`: persistent internal preview build, installable side-by-side as `T3 Code Preview`
-- `production`: store/release build as `T3 Code`
+- `development`: Expo dev client, installable side-by-side as `Arclight Code Dev`
+- `preview`: persistent internal preview build, installable side-by-side as `Arclight Code Preview`
+- `production`: store/release build as `Arclight Code`
 
 Run commands from `apps/mobile`.
 
@@ -133,6 +133,8 @@ The native lint task runs SwiftLint for Swift plus ktlint and detekt for Kotlin.
 Preview and production variants use Expo fingerprinting so OTA updates only reach binaries with matching native dependencies, config plugins, and patches. CI uses the `preview:dev` profile to reuse a compatible native build when possible.
 
 The development variant uses `appVersion` to avoid recalculating the native fingerprint for each Metro launch manifest. `MOBILE_VERSION_POLICY` can override either default. If you distribute a custom Release build with the development identity and publish OTA updates to it, set `MOBILE_VERSION_POLICY=fingerprint` for both its build and updates. Changing the runtime policy requires a native rebuild for OTA matching; an existing dev client can still load local Metro bundles.
+
+Over-the-air updates are off unless a build sets `T3CODE_MOBILE_UPDATES_ENABLED=1` together with `ARCLIGHT_EXPO_PROJECT_ID`, the ID of an Expo project you control; `ARCLIGHT_EXPO_OWNER` sets its account. Config evaluation rejects T3 Code's project. Startup crash records under **Settings → Diagnostics** come from `expo-updates` and need it too.
 
 For preview or production EAS environments, set `T3CODE_CLERK_PUBLISHABLE_KEY`,
 `T3CODE_CLERK_JWT_TEMPLATE`, and `T3CODE_RELAY_URL`

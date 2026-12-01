@@ -1,3 +1,4 @@
+import { defaultArclightHome } from "@t3tools/shared/arclightProduct";
 import * as Option from "effect/Option";
 
 export type JoinPath = (first: string, ...segments: string[]) => string;
@@ -12,12 +13,17 @@ function normalizeConfiguredBaseDir(t3Home: Option.Option<string>): Option.Optio
 
 export function resolveDesktopBaseDir(input: {
   readonly homeDirectory: string;
+  readonly platform: NodeJS.Platform;
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly joinPath: JoinPath;
   readonly t3Home: Option.Option<string>;
 }): string {
-  return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
-    input.joinPath(input.homeDirectory, ".t3"),
-  );
+  const configured = Option.getOrUndefined(normalizeConfiguredBaseDir(input.t3Home));
+  if (configured === "~") return input.homeDirectory;
+  if (configured?.startsWith("~/") || configured?.startsWith("~\\")) {
+    return input.joinPath(input.homeDirectory, configured.slice(2));
+  }
+  return configured ?? defaultArclightHome(input.joinPath, input.platform, input.homeDirectory, input.env);
 }
 
 export function resolveDesktopStateDir(input: {

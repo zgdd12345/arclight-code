@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <path fill="currentColor" fill-rule="evenodd" d="M14 11h18v42H14a6 6 0 0 1-6-6V17a6 6 0 0 1 6-6Zm0 15 6 6-6 6 4 4 10-10-10-10Z"/>
+  <path id="upper-pane" fill="currentColor" d="M38 11h12a6 6 0 0 1 6 6v11H38Z"/>
+  <path fill="currentColor" d="M38 34h18v13a6 6 0 0 1-6 6H38Z"/>
+</svg>

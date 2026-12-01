@@ -1,3 +1,5 @@
+export const MOBILE_APP_NAME = "Arclight Code";
+
 export type MobileStageLabel = "Beta" | "Dev" | "Nightly";
 
 export function resolveMobileStageLabel(appVariant: unknown): MobileStageLabel {

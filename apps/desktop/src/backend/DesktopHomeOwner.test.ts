@@ -96,6 +96,14 @@ describe("DesktopHomeOwner.readLiveHomeOwner", () => {
   );
 });
 
+describe("DesktopHomeOwner.homeOwnedMessage", () => {
+  it("names this product's CLI for an unidentified owner", () => {
+    const message = DesktopHomeOwner.homeOwnedMessage(Option.none());
+    assert.include(message, "`arclight update`");
+    assert.notMatch(message, /`t3\b/);
+  });
+});
+
 describe("DesktopHomeOwner.awaitHomeOwnershipRelease", () => {
   it.effect("waits for a shutting-down owner to release the lock, then gives up", () =>
     withTempHome((userdata) =>

@@ -1,10 +1,13 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
 import {
+  ARCLIGHT_PROJECT_FILE_NAME,
   type EnvironmentId,
   ProjectId,
   type ProjectReadFileResult,
   type ScopedProjectRef,
+  T3_PROJECT_FILE_NAME,
+  type ProjectFileName,
   WS_METHODS,
 } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -13,7 +16,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
 import {
   type EnvironmentRpcInput,
@@ -121,6 +124,30 @@ export function createProjectEnvironmentAtoms<R, E>(
           : fileMetadata.rememberFile(input.cwd, result, isCurrent),
       ),
   });
+  const readConfigFile = Atom.family((key: string) => {
+    const [environmentId, cwd] = JSON.parse(key) as [EnvironmentId, string];
+    const forName = (relativePath: ProjectFileName) => ({
+      query: readFile({ environmentId, input: { cwd, relativePath, allowMissing: true } }),
+      optimistic: optimisticFileFamily(optimisticProjectFileKey({ environmentId, cwd, relativePath })),
+    });
+    const preferred = forName(ARCLIGHT_PROJECT_FILE_NAME);
+    const legacy = forName(T3_PROJECT_FILE_NAME);
+    return Atom.readable(
+      (get) => {
+        const result = get(preferred.query);
+        const edited = get(preferred.optimistic);
+        if (edited) return AsyncResult.success(edited.data);
+        if (result._tag !== "Success" || result.value.exists !== false) return result;
+        const fallback = get(legacy.query);
+        const editedLegacy = get(legacy.optimistic);
+        return editedLegacy ? AsyncResult.success(editedLegacy.data) : fallback;
+      },
+      (refresh) => {
+        refresh(preferred.query);
+        refresh(legacy.query);
+      },
+    );
+  });
   const projectConcurrency = {
     mode: "serial" as const,
     key: ({ environmentId, input }: { environmentId: string; input: { projectId: string } }) =>
@@ -169,6 +196,8 @@ export function createProjectEnvironmentAtoms<R, E>(
       staleTimeMs: 15_000,
     }),
     readFile,
+    readConfigFile: (environmentId: EnvironmentId, cwd: string) =>
+      readConfigFile(JSON.stringify([environmentId, cwd])),
     optimisticFile: (target: OptimisticProjectFileTarget) =>
       optimisticFileFamily(optimisticProjectFileKey(target)),
     create: createEnvironmentCommand(runtime, {

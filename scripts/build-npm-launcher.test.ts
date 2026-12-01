@@ -51,7 +51,7 @@ const serveFakeRelease = Effect.fn("test.serveFakeRelease")(function* (
   root: string,
   executable = `#!/bin/sh
 if [ -n "$T3CODE_TEST_CALLS" ]; then echo "$*|$T3CODE_NPM_LAUNCHER_PATH" >> "$T3CODE_TEST_CALLS"; fi
-if [ "$1" = "--version" ]; then echo "${VERSION}"; exit 0; fi
+if [ "$1" = "--version" ]; then echo "arclight v${VERSION}"; exit 0; fi
 echo "stub $* launcher=$T3CODE_NPM_LAUNCHER_PATH"
 exit 7
 `,
@@ -59,13 +59,13 @@ exit 7
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const key = `${yield* HostProcess.Platform}-${yield* HostProcess.Architecture}`;
-  const stem = `t3-${VERSION}-${key}`;
+  const stem = `arclight-code-${VERSION}-${key}`;
   const archiveName = `${stem}.tar.gz`;
   yield* fs.makeDirectory(path.join(root, "release", stem, "node_modules/native"), {
     recursive: true,
   });
-  yield* fs.writeFileString(path.join(root, "release", stem, "t3"), executable);
-  yield* fs.chmod(path.join(root, "release", stem, "t3"), 0o755);
+  yield* fs.writeFileString(path.join(root, "release", stem, "arclight"), executable);
+  yield* fs.chmod(path.join(root, "release", stem, "arclight"), 0o755);
   const tar = yield* run("tar", ["-czf", archiveName, stem], {
     cwd: path.join(root, "release"),
     env: { PATH: (yield* HostProcess.Environment).PATH },
@@ -131,9 +131,9 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         const manifest = yield* decodeManifest(
           yield* fs.readFileString(path.join(output.packageDir, "package.json")),
         );
-        assert.equal(manifest.name, "t3");
+        assert.equal(manifest.name, "@zgdd12345/arclight-code");
         assert.equal(manifest.version, VERSION);
-        assert.deepStrictEqual(manifest.bin, { t3: "./bin/t3.mjs" });
+        assert.deepStrictEqual(manifest.bin, { arclight: "./bin/arclight.mjs" });
         assert.isUndefined(manifest.dependencies);
         assert.isUndefined(manifest.optionalDependencies);
         assert.isAbove(npmReleaseDatabaseMigration(manifest) ?? 0, 0);
@@ -151,13 +151,17 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         // regression: #32897
         release.failNextRequests(504, 524);
         const home = path.join(root, "home");
+        const upstream = path.join(home, "runtime", "versions", VERSION);
+        yield* fs.makeDirectory(upstream, { recursive: true });
+        yield* fs.writeFileString(path.join(upstream, ".install-complete"), VERSION);
+        yield* fs.writeFileString(path.join(upstream, "t3"), "upstream-owned");
         const env = {
           PATH: (yield* HostProcess.Environment).PATH,
           T3CODE_HOME: home,
           T3CODE_TEST_CALLS: path.join(root, "calls"),
           T3CODE_RELEASE_BASE_URL: release.baseUrl,
         };
-        const launcher = path.join(packageDir, "bin/t3.mjs");
+        const launcher = path.join(packageDir, "bin/arclight.mjs");
         const first = yield* run(process.execPath, [launcher, "serve", "a b"], {
           cwd: root,
           env,
@@ -168,14 +172,15 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
           (yield* fs.readFileString(env.T3CODE_TEST_CALLS)).trim().split("\n"),
           ["--version|", `serve a b|${launcher}`],
         );
-        const versionDir = path.join(home, "runtime/versions", VERSION);
+        const versionDir = path.join(home, "arclight-runtime/versions", VERSION);
         assert.equal(
-          (yield* fs.readFileString(path.join(versionDir, ".install-complete"))).trim(),
+          (yield* fs.readFileString(path.join(versionDir, ".arclight-install"))).trim(),
           VERSION,
         );
         assert.isTrue(yield* fs.exists(path.join(versionDir, "node_modules/native")));
+        assert.equal(yield* fs.readFileString(path.join(upstream, "t3")), "upstream-owned");
         assert.deepStrictEqual(
-          (yield* fs.readDirectory(path.join(home, "runtime/versions"))).sort(),
+          (yield* fs.readDirectory(path.join(home, "arclight-runtime/versions"))).sort(),
           [VERSION],
         );
 
@@ -188,19 +193,19 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
           ["--version|", `serve a b|${launcher}`, `--version|${launcher}`],
         );
 
-        yield* fs.writeFileString(path.join(versionDir, "t3"), "#!/t3-test-missing-loader\n");
+        yield* fs.writeFileString(path.join(versionDir, "arclight"), "#!/t3-test-missing-loader\n");
         for (const _attempt of [1, 2]) {
           const cached = yield* run(process.execPath, [launcher, "serve"], { cwd: root, env });
           assert.equal(cached.exitCode, 1, cached.stderr);
           assert.include(cached.stderr, "could not run");
           assert.equal(release.requests.length, requestsAfterFirst);
           assert.equal(
-            yield* fs.readFileString(path.join(versionDir, ".install-complete")),
+            yield* fs.readFileString(path.join(versionDir, ".arclight-install")),
             `${VERSION}\n`,
           );
         }
 
-        const ipcServer = path.join(home, "runtime/versions", VERSION, "t3");
+        const ipcServer = path.join(home, "arclight-runtime/versions", VERSION, "arclight");
         yield* fs.writeFileString(
           ipcServer,
           `#!${process.execPath}\nprocess.on("SIGTERM", () => process.exit(23));\nprocess.on("message", (m) => process.send({ reply: m }));\nprocess.send({ args: process.argv.slice(2) });\n`,
@@ -230,117 +235,22 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         const [one, two] = yield* Effect.all([launch, launch], { concurrency: "unbounded" });
         assert.equal(one.exitCode, 0, one.stderr);
         assert.equal(two.exitCode, 0, two.stderr);
-        assert.deepStrictEqual(yield* fs.readDirectory(path.join(raceHome, "runtime/versions")), [
+        assert.deepStrictEqual(yield* fs.readDirectory(path.join(raceHome, "arclight-runtime/versions")), [
           VERSION,
         ]);
 
         // A peer's executable and sidecar stay available after every later rename or removal,
         // even when it publishes after our missing-marker read.
-        const staleHome = path.join(root, "stale-home");
-        const staleDir = path.join(staleHome, "runtime/versions", VERSION);
-        const peerDir = path.join(root, "peer-runtime");
-        yield* fs.makeDirectory(staleDir, { recursive: true });
-        yield* fs.writeFileString(path.join(staleDir, "t3"), "");
-        yield* fs.makeDirectory(peerDir);
-        yield* fs.writeFileString(path.join(peerDir, "t3"), '#!/bin/sh\necho "peer $*"\nexit 7\n');
-        yield* fs.chmod(path.join(peerDir, "t3"), 0o755);
-        yield* fs.writeFileString(path.join(peerDir, ".install-complete"), `${VERSION}\n`);
-        yield* fs.writeFileString(path.join(peerDir, "sidecar"), "peer sidecar");
-        const peerChecks = path.join(root, "peer-checks.txt");
-        // The peer publishes after the launcher's rename fails and it reads the marker.
-        const peerHook = path.join(root, "peer-publishes.mjs");
-        yield* fs.writeFileString(
-          peerHook,
-          `import fs from "node:fs";
-import { spawnSync } from "node:child_process";
-const dir = ${JSON.stringify(staleDir)};
-const { readFileSync, renameSync, rmSync } = fs;
-let checking = false;
-let published = false;
-const checkPeer = () => {
-  const child = spawnSync(dir + "/t3", ["--version"], { encoding: "utf8" });
-  let sidecar;
-  try {
-    sidecar = readFileSync(dir + "/sidecar", "utf8");
-  } catch (error) {
-    sidecar = error.code;
-  }
-  fs.appendFileSync(${JSON.stringify(peerChecks)},
-    [child.status, child.error?.code ?? child.stdout.trim(), sidecar].join("|") + "\\n");
-};
-fs.renameSync = (from, to) => {
-  try {
-    return renameSync(from, to);
-  } catch (error) {
-    checking ||= to === dir;
-    throw error;
-  } finally {
-    if (published) checkPeer();
-  }
-};
-fs.rmSync = (...args) => {
-  try {
-    return rmSync(...args);
-  } finally {
-    if (published) checkPeer();
-  }
-};
-fs.readFileSync = (file, ...rest) => {
-  try {
-    return readFileSync(file, ...rest);
-  } finally {
-    if (checking && file === dir + "/.install-complete") {
-      checking = false;
-      rmSync(dir, { recursive: true });
-      renameSync(${JSON.stringify(peerDir)}, dir);
-      published = true;
-      checkPeer();
-    }
-  }
-};
-`,
-        );
-        const recovered = yield* run(
-          process.execPath,
-          ["--import", peerHook, launcher, "--version"],
-          { cwd: root, env: { ...env, T3CODE_HOME: staleHome } },
-        );
-        const checks = (yield* fs.readFileString(peerChecks)).trim().split("\n");
-        assert.isAtLeast(checks.length, 2);
-        assert.deepStrictEqual([...new Set(checks)], ["7|peer --version|peer sidecar"]);
-        assert.equal(recovered.stdout.trim(), "peer --version", recovered.stderr);
-        assert.equal(recovered.exitCode, 7);
-        assert.deepStrictEqual(yield* fs.readDirectory(path.join(staleHome, "runtime/versions")), [
-          VERSION,
-        ]);
-
-        // While another launch holds the lock, a stale folder is left alone and the error says
-        // how to clear a lock left by a crash.
-        const staleOnlyHome = path.join(root, "stale-only-home");
-        const staleOnlyDir = path.join(staleOnlyHome, "runtime/versions", VERSION);
-        yield* fs.makeDirectory(staleOnlyDir, { recursive: true });
-        yield* fs.writeFileString(path.join(staleOnlyDir, "t3"), "incomplete");
-        yield* fs.makeDirectory(`${staleOnlyDir}.lock`);
-        const locked = yield* run(process.execPath, [launcher, "--version"], {
+        const foreignHome = path.join(root, "foreign-runtime");
+        const foreignVersion = path.join(foreignHome, "arclight-runtime/versions", VERSION);
+        yield* fs.makeDirectory(foreignVersion, { recursive: true });
+        yield* fs.writeFileString(path.join(foreignVersion, "upstream-owned"), "keep");
+        const refused = yield* run(process.execPath, [launcher, "--version"], {
           cwd: root,
-          env: { ...env, T3CODE_HOME: staleOnlyHome },
+          env: { ...env, T3CODE_HOME: foreignHome },
         });
-        assert.equal(locked.exitCode, 1);
-        assert.include(locked.stderr, `delete ${staleOnlyDir}.lock`);
-        assert.equal(yield* fs.readFileString(path.join(staleOnlyDir, "t3")), "incomplete");
-
-        // Without a peer, the stale folder is replaced by our own download.
-        yield* fs.remove(`${staleOnlyDir}.lock`, { recursive: true });
-        const replaced = yield* run(process.execPath, [launcher, "--version"], {
-          cwd: root,
-          env: { ...env, T3CODE_HOME: staleOnlyHome },
-        });
-        assert.equal(replaced.stdout.trim(), VERSION, replaced.stderr);
-        assert.equal(replaced.exitCode, 0);
-        assert.deepStrictEqual(
-          yield* fs.readDirectory(path.join(staleOnlyHome, "runtime/versions")),
-          [VERSION],
-        );
+        assert.equal(refused.exitCode, 1);
+        assert.equal(yield* fs.readFileString(path.join(foreignVersion, "upstream-owned")), "keep");
 
         release.corruptChecksum();
         const corrupt = yield* run(process.execPath, [launcher, "--version"], {
@@ -350,7 +260,7 @@ fs.readFileSync = (file, ...rest) => {
         assert.equal(corrupt.exitCode, 1);
         assert.include(corrupt.stderr, "checksum mismatch");
         assert.deepStrictEqual(
-          yield* fs.readDirectory(path.join(root, "other-home/runtime/versions")),
+          yield* fs.readDirectory(path.join(root, "other-home/arclight-runtime/versions")),
           [],
         );
       }),
@@ -374,7 +284,7 @@ fs.readFileSync = (file, ...rest) => {
           });
           const release = yield* serveFakeRelease(root, executable);
           const home = path.join(root, "home");
-          const dir = path.join(home, "runtime/versions", VERSION);
+          const dir = path.join(home, "arclight-runtime/versions", VERSION);
           const probeTimeoutHook = path.join(root, "probe-timeout.mjs");
           yield* fs.writeFileString(
             probeTimeoutHook,
@@ -393,7 +303,7 @@ syncBuiltinESMExports();
             T3CODE_TEST_READY: path.join(root, "probe-ready"),
             T3CODE_TEST_TERM: path.join(root, "probe-term"),
           };
-          const launcher = path.join(output.packageDir, "bin/t3.mjs");
+          const launcher = path.join(output.packageDir, "bin/arclight.mjs");
           const failed = yield* run(
             process.execPath,
             ["--import", probeTimeoutHook, launcher, "serve"],
@@ -438,9 +348,9 @@ syncBuiltinESMExports();
         assert.equal(unpack.exitCode, 0, unpack.stderr);
 
         const home = path.join(root, "home");
-        const versionDir = path.join(home, "runtime/versions", VERSION);
+        const versionDir = path.join(home, "arclight-runtime/versions", VERSION);
         yield* fs.makeDirectory(versionDir, { recursive: true });
-        yield* fs.writeFileString(path.join(versionDir, ".install-complete"), `${VERSION}\n`);
+        yield* fs.writeFileString(path.join(versionDir, ".arclight-install"), `${VERSION}\n`);
         // Stands in for a runtime whose exit is stuck behind blocked filesystem calls, with a
         // provider it never gets to stop. Both give up on their own well inside the project
         // timeout so an unescalated stop fails descriptively.
@@ -448,7 +358,7 @@ syncBuiltinESMExports();
         const orphaned = "provider outlived the runtime by 30s";
         const provider = `process.on("SIGTERM", () => {}); setTimeout(() => { console.log(${JSON.stringify(orphaned)}); process.exit(0); }, 30_000);`;
         yield* fs.writeFileString(
-          path.join(versionDir, "t3"),
+          path.join(versionDir, "arclight"),
           `#!${process.execPath}
 const provider = require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(provider)}], { stdio: "inherit" });
 process.on("SIGTERM", () => setTimeout(() => { console.log(${JSON.stringify(stuck)}); process.exit(0); }, 30_000));
@@ -456,11 +366,11 @@ setInterval(() => {}, 1 << 30);
 console.log(process.pid, provider.pid);
 `,
         );
-        yield* fs.chmod(path.join(versionDir, "t3"), 0o755);
+        yield* fs.chmod(path.join(versionDir, "arclight"), 0o755);
 
         const launcher = NodeChildProcess.spawn(
           process.execPath,
-          [path.join(installed, "package/bin/t3.mjs"), "serve"],
+          [path.join(installed, "package/bin/arclight.mjs"), "serve"],
           { cwd: root, env: { PATH: hostPath, T3CODE_HOME: home }, stdio: "pipe" },
         );
         let pids: Array<number> = [];

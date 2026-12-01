@@ -12,8 +12,8 @@ import { msg, T, useGT, Var } from "gt-react";
 import { CheckIcon, ExternalLinkIcon, CopyIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { T3AppIcon } from "~/components/T3AppIcon";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { SourceControlIconArtwork } from "~/components/SourceControlIconArtwork";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
@@ -46,10 +46,15 @@ function ExternalLink(props: { readonly href: string; readonly children: ReactNo
   );
 }
 
-function AppMark(props: { readonly signedIn: boolean }) {
+function AppMark(props: {
+  readonly definition: SourceControlDefinition;
+  readonly signedIn: boolean;
+}) {
   return (
-    <div className="relative size-10 shrink-0">
-      <T3AppIcon className="size-full" />
+    <div className="relative grid size-10 shrink-0 place-items-center rounded-lg bg-muted">
+      {props.definition.icon ? (
+        <SourceControlIconArtwork icon={props.definition.icon} className="size-6" />
+      ) : null}
       {props.signedIn ? (
         <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-success text-white ring-2 ring-card">
           <CheckIcon aria-hidden className="size-2.5" strokeWidth={3} />
@@ -224,7 +229,7 @@ export function SourceControlAppSignInSettings({
       )}
     >
       <div className="flex items-center gap-3 p-3">
-        <AppMark signedIn={signedIn} />
+        <AppMark definition={definition} signedIn={signedIn} />
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className="text-sm font-medium text-foreground">{appSignIn.appName}</p>
           <div className="text-xs text-muted-foreground">{subtitle}</div>
