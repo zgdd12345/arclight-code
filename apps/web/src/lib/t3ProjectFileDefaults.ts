@@ -9,11 +9,12 @@ import { projectEnvironment } from "~/state/projects";
 export async function readT3ProjectFile(
   environmentId: EnvironmentId,
   workspaceRoot: string,
+  signal?: AbortSignal,
 ): Promise<T3ProjectFile | null> {
   const result = await executeAtomQuery(
     appAtomRegistry,
     projectEnvironment.readConfigFile(environmentId, workspaceRoot),
-    { reportDefect: false, reportFailure: false },
+    { reportDefect: false, reportFailure: false, signal },
   );
   return result._tag === "Success" ? (decodeProjectConfig(result.value)?.config ?? null) : null;
 }

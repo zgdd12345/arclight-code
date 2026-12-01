@@ -10,7 +10,7 @@ Arclight Code runs Google's official Antigravity ACP agent on your selected envi
 
 - **Remote sign-in**: Paste the temporary code (or full URL) from Google's completion page into Arclight Code's code field.
 - **Manual binary**: Install [Antigravity CLI](https://antigravity.google/docs/getting-started) and set **Binary path** to `agy`. Leave blank to use the managed runtime (or `PATH`).
-- **Updates**: Click **Update Antigravity** in provider settings. Arclight Code requires Antigravity **1.5+** (1.5.12+ recommended); running threads finish on their original runtime.
+- Click **Update Antigravity** in provider settings. Arclight Code requires Antigravity **1.5.1+** and recommends **1.5.12+**. Running threads finish on their original runtime.
 
 ### Sign-in methods
 
@@ -52,6 +52,6 @@ Add a separate Antigravity instance in **Settings → Providers** for each Googl
 
 ## Usage and troubleshooting
 
-- Check 5-hour and weekly Gemini / shared Claude & GPT quotas under **Usage → Limits**.
+- **Usage** shows tokens and cost from Antigravity's local history.
 - Use **Refresh provider status** (web/desktop) or **Refresh models** (mobile) to reload models and access.
 - For `SUBSCRIPTION_REQUIRED` or account restriction errors, see [Google's account plans](https://antigravity.google/docs/plans).
