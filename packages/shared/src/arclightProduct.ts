@@ -6,10 +6,10 @@ export const ARCLIGHT_RELEASES_URL = `https://github.com/${ARCLIGHT_REPOSITORY}/
 export const ARCLIGHT_INSTALL_SCRIPT_BASE_URL = `https://raw.githubusercontent.com/${ARCLIGHT_REPOSITORY}/main/scripts/install`;
 export const ARCLIGHT_APP_ID = "com.github.zgdd12345.arclightcode";
 export const ARCLIGHT_CLI_PACKAGE = "@zgdd12345/arclight-code";
-export const ARCLIGHT_HOME_VARIABLE = "ARCLIGHT_HOME";
+const ARCLIGHT_HOME_VARIABLE = "ARCLIGHT_HOME";
 export const ARCLIGHT_RUNTIME_DIRECTORY = "arclight-runtime";
 export const ARCLIGHT_RUNTIME_MARKER = ".arclight-install";
-export const ARCLIGHT_STATE_NAME = "arclight-code";
+const ARCLIGHT_STATE_NAME = "arclight-code";
 
 export function readArclightHome(env: Readonly<Record<string, string | undefined>>) {
   return env.ARCLIGHT_HOME?.trim() || env.T3CODE_HOME?.trim() || undefined;

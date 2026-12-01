@@ -10,6 +10,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
 import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { ARCLIGHT_RUNTIME_DIRECTORY } from "@t3tools/shared/arclightProduct";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -178,8 +179,13 @@ const writeFakeRuntime = (
     return entryPath;
   });
 
-const runLauncher = async (root: string) => {
-  vi.stubEnv("T3CODE_HOME", root);
+const runLauncher = async (
+  root: string,
+  homeVariable: "ARCLIGHT_HOME" | "T3CODE_HOME" = "ARCLIGHT_HOME",
+) => {
+  vi.stubEnv("ARCLIGHT_HOME", undefined);
+  vi.stubEnv("T3CODE_HOME", undefined);
+  vi.stubEnv(homeVariable, root);
   try {
     await main();
   } finally {
@@ -391,7 +397,9 @@ setInterval(() => {}, 1_000);
       if (scenario === "trial exit")
         assert.equal(yield* fs.readFileString(databasePath), "migrated");
       if (scenario === "failed trial start") {
-        yield* fs.remove(path.join(root, "arclight-runtime", "versions", "1.1.0"), { recursive: true });
+        yield* fs.remove(path.join(root, "arclight-runtime", "versions", "1.1.0"), {
+          recursive: true,
+        });
       }
       low = false;
       recovered = true;
@@ -677,34 +685,38 @@ process.exit(0);
     }),
   );
 
-  it.effect("starts the runtime in a T3 home whose name ends in a space", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-launcher-space-" });
-      const root = path.join(parent, "T3 data ");
-      const versionDir = path.join(root, "arclight-runtime", "versions", "1.0.0");
-      yield* writeFakeRuntime(
-        fs,
-        path,
-        versionDir,
-        `
+  it.effect.each(["ARCLIGHT_HOME", "T3CODE_HOME"] as const)(
+    "starts the runtime when %s ends in a space",
+    (homeVariable) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-launcher-space-" });
+        const root = path.join(parent, "T3 data ");
+        const versionDir = path.join(root, "arclight-runtime", "versions", "1.0.0");
+        yield* writeFakeRuntime(
+          fs,
+          path,
+          versionDir,
+          `
 import { writeFileSync } from "node:fs";
 writeFileSync(new URL("./started", import.meta.url), "");
 process.exit(0);
 `,
-      );
-      yield* fs.writeFileString(
-        path.join(root, "arclight-runtime", "service-state.json"),
-        JSON.stringify({ protocol: 4, activeVersion: "1.0.0" }),
-      );
+        );
+        yield* fs.writeFileString(
+          path.join(root, "arclight-runtime", "service-state.json"),
+          JSON.stringify({ protocol: 4, activeVersion: "1.0.0" }),
+        );
 
-      yield* Effect.promise(() =>
-        expect(runLauncher(root)).rejects.toThrow("Active child exited unexpectedly (0)."),
-      );
+        yield* Effect.promise(() =>
+          expect(runLauncher(root, homeVariable)).rejects.toThrow(
+            "Active child exited unexpectedly (0).",
+          ),
+        );
 
-      assert.isTrue(yield* fs.exists(path.join(versionDir, "started")));
-    }),
+        assert.isTrue(yield* fs.exists(path.join(versionDir, "started")));
+      }),
   );
 
   it.effect("refuses non-install legacy documents without rewriting or spawning", () =>
@@ -770,13 +782,17 @@ process.exit(0);
     }),
   );
 
-  it.effect("a fresh launcher clears a restart deferred by t3 update", () =>
+  it.effect("a fresh launcher clears a restart deferred by arclight update", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-launcher-restart-" });
       const statePath = path.join(root, "arclight-runtime", "service-state.json");
-      const restartPending = path.join(root, "runtime", SERVICE_RESTART_PENDING_FILE);
+      const restartPending = path.join(
+        root,
+        ARCLIGHT_RUNTIME_DIRECTORY,
+        SERVICE_RESTART_PENDING_FILE,
+      );
       yield* writeFakeRuntime(
         fs,
         path,
@@ -1104,7 +1120,9 @@ process.exit(0);
         const idle = yield* Effect.promise(() => readServiceState(statePath));
         assert.strictEqual(idle.activeVersion, "1.0.0");
         assert.strictEqual(idle.update?.status, "pending");
-        assert.isFalse(yield* fs.exists(path.join(root, "arclight-runtime", "db-backup", "update-1")));
+        assert.isFalse(
+          yield* fs.exists(path.join(root, "arclight-runtime", "db-backup", "update-1")),
+        );
 
         yield* fs.writeFileString(databasePath, "written by the other owner");
         otherOwner.close();
@@ -1626,7 +1644,9 @@ if (context.update?.status === "pending") {
         assert.isFalse(yield* fs.exists(`${databasePath}-shm`));
         const updateId = state.update?.id;
         assert.isDefined(updateId);
-        assert.isFalse(yield* fs.exists(path.join(root, "arclight-runtime", "db-backup", updateId)));
+        assert.isFalse(
+          yield* fs.exists(path.join(root, "arclight-runtime", "db-backup", updateId)),
+        );
       }),
   );
 
@@ -1859,7 +1879,7 @@ if (context.update?.status === "pending") {
       const encoded = JSON.stringify({
         databasePath,
         reportPath,
-        markerPath: path.join(root, "runtime", SERVICE_STOP_MARKER_FILE),
+        markerPath: path.join(root, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_STOP_MARKER_FILE),
       });
       const childSource = `
 const fs = require("node:fs");

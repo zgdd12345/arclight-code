@@ -280,9 +280,12 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       const path = yield* Path.Path;
       const child = yield* liveProcess;
       assert(child.pid !== undefined);
-      for (const source of ["flag", "T3CODE_HOME", "default"] as const) {
+      for (const source of ["flag", "ARCLIGHT_HOME", "T3CODE_HOME", "default"] as const) {
         const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-preflight-pair-" });
-        const baseDir = source === "default" ? path.join(home, ".t3") : home;
+        const baseDir =
+          source === "default" ? path.join(home, ".local", "state", "arclight-code") : home;
+        const env =
+          source === "ARCLIGHT_HOME" || source === "T3CODE_HOME" ? { [source]: baseDir } : {};
         const stateDir = path.join(baseDir, "userdata");
         yield* fs.makeDirectory(stateDir, { recursive: true });
         yield* fs.writeFileString(
@@ -305,14 +308,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           { rejectRunningServer: true },
         ).pipe(
           Effect.provide(
-            Layer.merge(
-              NetService.layer,
-              ConfigProvider.layer(
-                ConfigProvider.fromEnv({
-                  env: source === "T3CODE_HOME" ? { T3CODE_HOME: baseDir } : {},
-                }),
-              ),
-            ),
+            Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
           ),
           Effect.provideService(HostProcess.HomeDirectory, home),
           Effect.provideService(HostProcess.Platform, "linux"),
@@ -321,7 +317,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         // A temp dir with spaces or backslashes is single-quoted for the shell.
         const homePattern = baseDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         expect(String(error)).toMatch(
-          new RegExp(`pair --base-dir (${homePattern}|'${homePattern}')`),
+          new RegExp(`arclight pair --base-dir (${homePattern}|'${homePattern}')`),
         );
       }
     }),

@@ -23,7 +23,9 @@ export function peekT3ProjectFile(
   environmentId: EnvironmentId,
   workspaceRoot: string,
 ): T3ProjectFile | null | undefined {
-  const result = appAtomRegistry.get(projectEnvironment.readConfigFile(environmentId, workspaceRoot));
+  const result = appAtomRegistry.get(
+    projectEnvironment.readConfigFile(environmentId, workspaceRoot),
+  );
   return AsyncResult.isSuccess(result)
     ? (decodeProjectConfig(result.value)?.config ?? null)
     : undefined;

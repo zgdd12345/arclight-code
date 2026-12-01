@@ -2,7 +2,10 @@
 // @effect-diagnostics globalTimers:off
 // The launcher must survive unloadable server versions; use Node built-ins without Effect.
 import { assertArclightHome, assertManagedPath } from "@t3tools/shared/arclightHomeOwnership";
-import { ARCLIGHT_RUNTIME_DIRECTORY, ARCLIGHT_RUNTIME_MARKER } from "@t3tools/shared/arclightProduct";
+import {
+  ARCLIGHT_RUNTIME_DIRECTORY,
+  ARCLIGHT_RUNTIME_MARKER,
+} from "@t3tools/shared/arclightProduct";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -809,7 +812,8 @@ async function terminateChild(
 }
 
 /** Task Scheduler names are machine-wide, so each Windows account runs its own task. */
-export const serviceTaskName = (domain: string, userName: string) => `arclight-code-${domain}-${userName}`;
+export const serviceTaskName = (domain: string, userName: string) =>
+  `arclight-code-${domain}-${userName}`;
 
 export const serviceLauncherLockPath = (baseDir: string) =>
   NodePath.join(baseDir, ARCLIGHT_RUNTIME_DIRECTORY, SERVICE_LAUNCHER_LOCK_FILE);
@@ -989,7 +993,9 @@ export class Launcher {
       const lock = await tryAcquireSqliteLock(lockPath);
       if (lock !== undefined) return lock;
       if (attempt >= LOCK_ATTEMPTS) {
-        throw new Error("Another Arclight Code service launcher still runs for this data directory.");
+        throw new Error(
+          "Another Arclight Code service launcher still runs for this data directory.",
+        );
       }
       await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
     }
@@ -1592,7 +1598,9 @@ export interface LauncherOptions {
 }
 
 export async function main(options: LauncherOptions = {}): Promise<void> {
-  const baseDir = options.baseDir ?? (process.env.ARCLIGHT_HOME?.trim() || process.env.T3CODE_HOME?.trim());
+  const arclightHome = process.env.ARCLIGHT_HOME;
+  const baseDir =
+    options.baseDir ?? (arclightHome?.trim() ? arclightHome : process.env.T3CODE_HOME);
   if (baseDir === undefined || baseDir.trim() === "") {
     throw new Error("ARCLIGHT_HOME is required by the Arclight Code service launcher.");
   }
