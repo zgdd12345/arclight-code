@@ -6,7 +6,7 @@ export const es: Messages = {
     defaultDescription:
       "Arclight Code. El panel de control de código abierto para agentes de programación.",
     socialImageAlt:
-      "Arclight Code: el panel de control de código abierto para agentes de programación, con Claude Code, Codex, Cursor, OpenCode, Grok y Antigravity.",
+      "Arclight Code: el panel de control de código abierto para agentes de programación, con Claude Code, Codex, OpenCode, Grok Build y Antigravity.",
     homeLabel: "Inicio de Arclight Code",
     download: "Instalación",
     language: "Idioma",
@@ -20,14 +20,14 @@ export const es: Messages = {
       "Arclight Code. El panel de control de código abierto para agentes de programación.",
     heroTitle: ["El panel de control", "de código abierto", "para agentes de código."],
     heroSub:
-      "Orquesta Claude Code, Codex, Antigravity, OpenCode, Cursor y Grok desde un solo lugar. Usa tu propia suscripción. Haz un fork del proyecto entero.",
+      "Orquesta Claude Code, Codex, Antigravity, OpenCode, Grok Build desde un solo lugar. Usa tu propia suscripción. Haz un fork del proyecto entero.",
     getStarted: "Primeros pasos",
     sourceLink: "Roba nuestro código (legalmente)",
     screenshotAlt:
       "Arclight Code ejecutando subagentes de Claude, Codex, Muse y Gemini en un mismo hilo",
     harnessTitle: "Trae tu propia suscripción",
     harnessBody:
-      "Arclight Code no revende tokens. Conecta Claude Code, Codex, Antigravity, OpenCode, Cursor o Grok con las credenciales que ya tienes. Nosotros los orquestamos, tú conservas tu plan.",
+      "Arclight Code no revende tokens. Conecta Claude Code, Codex, Antigravity, OpenCode o Grok Build con las credenciales que ya tienes. Nosotros los orquestamos, tú conservas tu plan.",
     googleSignIn: "Inicio de sesión con Google",
     harnessPoints: [
       "Sin venta de claves. Sin límites de cuota.",

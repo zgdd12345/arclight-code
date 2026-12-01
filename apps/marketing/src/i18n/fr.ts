@@ -5,7 +5,7 @@ export const fr: Messages = {
     defaultTitle: "Arclight Code",
     defaultDescription: "Arclight Code. Le poste de pilotage open source pour agents de codage.",
     socialImageAlt:
-      "Arclight Code : le poste de pilotage open source pour agents de codage, avec Claude Code, Codex, Cursor, OpenCode, Grok et Antigravity.",
+      "Arclight Code : le poste de pilotage open source pour agents de codage, avec Claude Code, Codex, OpenCode, Grok Build et Antigravity.",
     homeLabel: "Accueil Arclight Code",
     download: "Installation",
     language: "Langue",
@@ -18,14 +18,14 @@ export const fr: Messages = {
     description: "Arclight Code. Le poste de pilotage open source pour agents de codage.",
     heroTitle: ["Le poste de pilotage", "open source", "pour agents de codage."],
     heroSub:
-      "Orchestrez Claude Code, Codex, Antigravity, OpenCode, Cursor et Grok depuis une seule interface. Utilisez votre propre abonnement. Forkez tout le projet.",
+      "Orchestrez Claude Code, Codex, Antigravity, OpenCode, Grok Build depuis une seule interface. Utilisez votre propre abonnement. Forkez tout le projet.",
     getStarted: "Commencer",
     sourceLink: "Volez notre code (légalement)",
     screenshotAlt:
       "Arclight Code exécutant des sous-agents Claude, Codex, Muse et Gemini dans un même fil",
     harnessTitle: "Apportez votre abonnement",
     harnessBody:
-      "Arclight Code ne revend pas de tokens. Branchez Claude Code, Codex, Antigravity, OpenCode, Cursor ou Grok avec les identifiants que vous avez déjà. Nous les orchestrons, vous gardez votre abonnement.",
+      "Arclight Code ne revend pas de tokens. Branchez Claude Code, Codex, Antigravity, OpenCode ou Grok Build avec les identifiants que vous avez déjà. Nous les orchestrons, vous gardez votre abonnement.",
     googleSignIn: "Connexion Google",
     harnessPoints: [
       "Aucune clé revendue. Aucun quota imposé.",

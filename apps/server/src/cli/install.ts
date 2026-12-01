@@ -1,6 +1,9 @@
 import { ARCLIGHT_RUNTIME_DIRECTORY } from "@t3tools/shared/arclightProduct";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { ARCLIGHT_CLI_PACKAGE, ARCLIGHT_INSTALL_SCRIPT_BASE_URL } from "@t3tools/shared/arclightProduct";
+import {
+  ARCLIGHT_CLI_PACKAGE,
+  ARCLIGHT_INSTALL_SCRIPT_BASE_URL,
+} from "@t3tools/shared/arclightProduct";
 import { pathSetupCommand, resolveCommandPath } from "@t3tools/shared/shell";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -21,7 +24,12 @@ import {
   recordPinnedRuntimeLauncher,
   writePosixLauncher,
 } from "../cloud/pinnedRuntime.ts";
-import { detectCliRunner, resolveCliCommand, resolveEntryPath } from "./invocation.ts";
+import {
+  detectCliRunner,
+  hostShellWord,
+  resolveCliCommand,
+  resolveEntryPath,
+} from "./invocation.ts";
 
 export class CliInstallError extends Schema.TaggedError<CliInstallError>()("CliInstallError", {
   reason: Schema.String,
@@ -39,9 +47,11 @@ const standaloneRuntime = Effect.gen(function* () {
   const executable = yield* HostProcess.ExecutablePath;
   const versionsDir = path.dirname(path.dirname(executable));
   const runtimeDir = path.dirname(versionsDir);
-  if (path.basename(versionsDir) !== "versions" ||
+  if (
+    path.basename(versionsDir) !== "versions" ||
     path.basename(runtimeDir) !== ARCLIGHT_RUNTIME_DIRECTORY ||
-    !["arclight", "arclight.exe"].includes(path.basename(executable))) {
+    !["arclight", "arclight.exe"].includes(path.basename(executable))
+  ) {
     return Option.none();
   }
   return Option.some({ executable, versionsDir, runtimeDir });
@@ -205,8 +215,12 @@ const reportInstalled = Effect.fn("cli.install.report")(function* (
 ) {
   yield* Console.log(`Installed arclight ${packageJson.version} at ${installed.link}.`);
   if (installed.shadowedBy !== undefined) {
+    const platform = yield* HostProcess.Platform;
+    // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
+    const launcher =
+      platform === "win32" ? installed.link : hostShellWord(platform, installed.link);
     return yield* Console.log(
-      `Another arclight at ${installed.shadowedBy} runs first, so run ${installed.link} to use this one.`,
+      `Another arclight at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
     );
   }
   if (installed.onPath) return yield* Console.log("Run `arclight` to get started.");

@@ -5,7 +5,7 @@ export const en = {
     defaultTitle: "Arclight Code",
     defaultDescription: "Arclight Code. The open-source control plane for coding agents.",
     socialImageAlt:
-      "Arclight Code: the open-source control plane for coding agents, with Claude Code, Codex, Cursor, OpenCode, Grok and Antigravity.",
+      "Arclight Code: the open-source control plane for coding agents, with Claude Code, Codex, OpenCode, Grok Build and Antigravity.",
     homeLabel: "Arclight Code home",
     download: "Installation",
     language: "Language",
@@ -18,13 +18,13 @@ export const en = {
     description: "Arclight Code. The open-source control plane for coding agents.",
     heroTitle: ["The open-source", "control plane", "for coding agents."],
     heroSub:
-      "Orchestrate Claude Code, Codex, Antigravity, OpenCode, Cursor, and Grok from one surface. Bring your own subscription. Fork the whole thing.",
+      "Orchestrate Claude Code, Codex, Antigravity, OpenCode, and Grok Build from one surface. Bring your own subscription. Fork the whole thing.",
     getStarted: "Get started",
     sourceLink: "Steal our code (legally)",
     screenshotAlt: "Arclight Code running Claude, Codex, Muse, and Gemini subagents in one thread",
     harnessTitle: "Bring your own sub",
     harnessBody:
-      "Arclight Code doesn't resell tokens. Plug in Claude Code, Codex, Antigravity, OpenCode, Cursor, or Grok with the credentials you already have. We orchestrate them, you keep your plan.",
+      "Arclight Code doesn't resell tokens. Plug in Claude Code, Codex, Antigravity, OpenCode, or Grok Build with the credentials you already have. We orchestrate them, you keep your plan.",
     googleSignIn: "Google sign-in",
     harnessPoints: [
       "No keys resold. No quota caps.",

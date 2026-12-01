@@ -229,7 +229,12 @@ describe("ssh tunnel scripts", () => {
       const fs = yield* FileSystem.FileSystem;
       const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-ssh-launch-log-" });
       const target = { alias: "devbox", hostname: "devbox", username: null, port: null };
-      const stateDir = NodePath.join(home, ".local/state/arclight-code", "ssh-launch", yield* remoteStateKey(target));
+      const stateDir = NodePath.join(
+        home,
+        ".local/state/arclight-code",
+        "ssh-launch",
+        yield* remoteStateKey(target),
+      );
       const bin = NodePath.join(home, "bin");
       yield* fs.makeDirectory(stateDir, { recursive: true });
       yield* fs.makeDirectory(bin);
@@ -338,7 +343,10 @@ describe("ssh tunnel scripts", () => {
           assert.include(result.stderr, "download attempt");
           // A bare curl error does not tell the user that t3 itself could not be downloaded.
           assert.include(result.stderr, ARCHIVE.archiveVersion);
-          assert.include(result.stderr, "https://github.com/zgdd12345/arclight-code/releases/download");
+          assert.include(
+            result.stderr,
+            "https://github.com/zgdd12345/arclight-code/releases/download",
+          );
         } else {
           assert.notInclude(result.stderr, "download attempt");
           assert.include(result.stderr, "has no t3 release archive.");
@@ -966,6 +974,86 @@ describe("ssh tunnel scripts", () => {
     }),
   );
 
+  it.effect.each([
+    {
+      name: "a different explicit port",
+      secondPort: 2222,
+      retainSecond: false,
+      killed: [2222],
+      resolves: 2,
+    },
+    {
+      name: "a concurrent add on the configured port",
+      secondPort: 22,
+      retainSecond: true,
+      killed: [],
+      resolves: 2,
+    },
+    {
+      name: "an alias changed during the save",
+      secondPort: undefined,
+      retainSecond: false,
+      killed: [22],
+      resolves: 1,
+    },
+  ])(
+    "releases the failed add's tunnel with $name",
+    ({ secondPort, retainSecond, killed, resolves }) =>
+      Effect.gen(function* () {
+        let configPort = 22;
+        let resolutions = 0;
+        const killedPorts: number[] = [];
+        const spawner = ChildProcessSpawner.make((command) => {
+          const args = commandArgs(command);
+          if (args.includes("-G")) {
+            resolutions++;
+            return Effect.succeed(
+              makeSuccessfulProcess(`hostname 127.0.0.1\nuser developer\nport ${configPort}\n`),
+            );
+          }
+          if (args.includes("-N")) {
+            const port = Number(args[args.indexOf("-p") + 1]);
+            return Effect.succeed(makeRunningProcess(() => killedPorts.push(port)));
+          }
+          return Effect.succeed(makeSuccessfulProcess('{"remotePort":3773}\n'));
+        });
+        const layer = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Layer.succeed(HttpClient.HttpClient, testHttpClient),
+          Layer.succeed(NetService.NetService, testNetService),
+          SshAuth.SshPasswordPrompt.disabledLayer,
+          SshTunnel.SshEnvironmentManager.layer({ resolveCliRunner: Effect.succeed(ARCHIVE) }),
+        );
+        yield* Effect.gen(function* () {
+          const manager = yield* SshTunnel.SshEnvironmentManager;
+          const target = { alias: "devbox", hostname: "devbox", username: null, port: null };
+          const first = yield* manager.ensureEnvironment(target, { claimTunnel: true });
+          assert(first.tunnelClaim !== undefined);
+          if (secondPort === undefined) {
+            configPort = 2222;
+            yield* manager.finishTunnelClaim(first.tunnelClaim, false);
+          } else {
+            if (!retainSecond) yield* manager.finishTunnelClaim(first.tunnelClaim, true);
+            const second = yield* manager.ensureEnvironment(
+              { ...target, port: secondPort },
+              { claimTunnel: true },
+            );
+            assert(second.tunnelClaim !== undefined);
+            if (retainSecond) {
+              assert.strictEqual(second.httpBaseUrl, first.httpBaseUrl);
+              yield* manager.finishTunnelClaim(first.tunnelClaim, false);
+              assert.deepStrictEqual(killedPorts, []);
+            }
+            yield* manager.finishTunnelClaim(second.tunnelClaim, retainSecond);
+          }
+          assert.deepStrictEqual(killedPorts, killed);
+          assert.strictEqual(resolutions, resolves);
+        }).pipe(Effect.provide(layer), Effect.scoped);
+      }),
+  );
+
   it.effect("fails with a readiness error when ssh never connects", () =>
     Effect.gen(function* () {
       const tunnelSpawned = yield* Deferred.make<void>();
@@ -1316,7 +1404,12 @@ describe("ssh tunnel scripts", () => {
 child.on("exit", (code) => process.exit(code ?? 1));`,
         );
         // A launch that died holding the lock must not block or double-admit later ones.
-        const launchLock = path.join(home, ".local/state/arclight-code", "ssh-launch", ".launch.lock");
+        const launchLock = path.join(
+          home,
+          ".local/state/arclight-code",
+          "ssh-launch",
+          ".launch.lock",
+        );
         yield* fs.makeDirectory(path.dirname(launchLock), { recursive: true });
         yield* fs.writeFileString(launchLock, "999999999\n");
         const targets = [
@@ -1334,7 +1427,9 @@ child.on("exit", (code) => process.exit(code ?? 1));`,
         ).pipe(Effect.provide(localRemoteShellLayer(home)));
 
         const ownerPid = Number(
-          yield* fs.readFileString(path.join(home, ".local/state/arclight-code", "userdata", "server.lock")),
+          yield* fs.readFileString(
+            path.join(home, ".local/state/arclight-code", "userdata", "server.lock"),
+          ),
         );
         assert.sameMembers(
           launches.map((launch) => launch.remoteServerKind),
@@ -1881,27 +1976,29 @@ const canBind = (port) =>
   );
 
   // An NFS home can carry a ~/.local/state/arclight-code symlink whose target exists only on another host.
-  it.live.skipIf(windowsHost)("refuses a dangling Arclight data path without creating its target", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dangling-home-" });
-      const home = `${root}/home`;
-      const target = `${root}/shared/arclight`;
-      yield* fs.makeDirectory(home, { recursive: true });
-      yield* fs.makeDirectory(`${home}/.local/state`, { recursive: true });
-      yield* fs.symlink(target, `${home}/.local/state/arclight-code`);
-      const launch = `${root}/launch.sh`;
-      yield* fs.writeFileString(
-        launch,
-        SshTunnel.buildRemoteLaunchScript({
-          archiveVersion: "0.1.6",
-          releaseBaseUrl: "http://127.0.0.1:9",
-        }),
-      );
-      const result = yield* runScript(home, [launch, "test-state"]);
-      assert.include(result.stderr, "Refusing a dangling Arclight Code data path");
-      assert.isFalse(yield* fs.exists(target));
-    }).pipe(Effect.provide(NodeServices.layer)),
+  it.live.skipIf(windowsHost)(
+    "refuses a dangling Arclight data path without creating its target",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dangling-home-" });
+        const home = `${root}/home`;
+        const target = `${root}/shared/arclight`;
+        yield* fs.makeDirectory(home, { recursive: true });
+        yield* fs.makeDirectory(`${home}/.local/state`, { recursive: true });
+        yield* fs.symlink(target, `${home}/.local/state/arclight-code`);
+        const launch = `${root}/launch.sh`;
+        yield* fs.writeFileString(
+          launch,
+          SshTunnel.buildRemoteLaunchScript({
+            archiveVersion: "0.1.6",
+            releaseBaseUrl: "http://127.0.0.1:9",
+          }),
+        );
+        const result = yield* runScript(home, [launch, "test-state"]);
+        assert.include(result.stderr, "Refusing a dangling Arclight Code data path");
+        assert.isFalse(yield* fs.exists(target));
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.live.skipIf(windowsHost)("a newer client still replaces an older managed server", () =>
@@ -2073,5 +2170,64 @@ describe("SSH launch during desktop update", () => {
       assert.equal(result.events.filter((event) => event.startsWith("marker ")).length, 1);
       assert.equal(result.events.filter((event) => event.startsWith("runtime ")).length, 1);
     }),
+  );
+});
+
+describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("remote stop script", () => {
+  // In a container whose PID 1 never reaps orphans (`sshd && exec sleep infinity`),
+  // a stopped server stays a zombie, and kill -0 still accepts its PID.
+  it.live("disconnecting stops a managed server whose exit is never reaped", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stop-zombie-" });
+      const home = `${root}/home`;
+      const target = { alias: "devbox", hostname: "devbox", username: null, port: null } as const;
+      const stateDir = `${home}/.local/state/arclight-code/ssh-launch/${yield* remoteStateKey(target)}`;
+      yield* fs.makeDirectory(stateDir, { recursive: true });
+      // The shell starts the server, then becomes a sleep that never waits for it.
+      const parent = yield* realSpawner.spawn(
+        ChildProcess.make("/bin/sh", [
+          "-c",
+          `"$0" -e 'setInterval(() => {}, 1000)' serve --host 127.0.0.1 --port 5999 & echo $!; exec sleep 30`,
+          process.execPath,
+        ]),
+      );
+      const serverPid = Number(
+        Option.getOrThrow(
+          yield* parent.stdout.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead),
+        ),
+      );
+      yield* fs.writeFileString(`${stateDir}/pid`, `${serverPid}\n`);
+      yield* fs.writeFileString(`${stateDir}/port`, "5999\n");
+      yield* fs.writeFileString(`${stateDir}/managed`, "managed\n");
+      const sshAsLocalShell = ChildProcessSpawner.make((command) => {
+        if (command._tag !== "StandardCommand" || command.command !== "ssh") {
+          return realSpawner.spawn(command);
+        }
+        if (command.args.includes("-G")) return Effect.succeed(makeSuccessfulProcess(""));
+        const [remote = "sh", ...remoteArgs] = command.args.slice(command.args.indexOf("--") + 2);
+        return realSpawner.spawn(
+          ChildProcess.make(remote as string, remoteArgs, {
+            ...command.options,
+            env: { PATH: process.env.PATH ?? "", HOME: home },
+            extendEnv: false,
+          }),
+        );
+      });
+      const layer = Layer.mergeAll(
+        NodeServices.layer,
+        Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, sshAsLocalShell),
+        Layer.succeed(HttpClient.HttpClient, testHttpClient),
+        Layer.succeed(NetService.NetService, testNetService),
+        SshAuth.SshPasswordPrompt.disabledLayer,
+        SshTunnel.SshEnvironmentManager.layer({ resolveCliRunner: Effect.succeed(ARCHIVE) }),
+      );
+
+      yield* Effect.flatMap(SshTunnel.SshEnvironmentManager, (manager) =>
+        manager.disconnectEnvironment(target),
+      ).pipe(Effect.provide(layer));
+      assert.isFalse(yield* fs.exists(`${stateDir}/pid`), "the stopped server is still on record");
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 });

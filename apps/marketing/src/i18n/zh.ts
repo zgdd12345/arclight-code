@@ -5,7 +5,7 @@ export const zh: Messages = {
     defaultTitle: "Arclight Code",
     defaultDescription: "Arclight Code：面向编程智能体的开源控制中心。",
     socialImageAlt:
-      "Arclight Code：面向编程智能体的开源控制中心，支持 Claude Code、Codex、Cursor、OpenCode、Grok 和 Antigravity。",
+      "Arclight Code：面向编程智能体的开源控制中心，支持 Claude Code、Codex、OpenCode、Grok Build 和 Antigravity。",
     homeLabel: "Arclight Code 首页",
     download: "安装",
     language: "语言",
@@ -18,13 +18,13 @@ export const zh: Messages = {
     description: "Arclight Code：面向编程智能体的开源控制中心。",
     heroTitle: ["开源的", "编程智能体", "控制中心。"],
     heroSub:
-      "在同一个界面里调度 Claude Code、Codex、Antigravity、OpenCode、Cursor 和 Grok。用你自己的订阅。整个项目都可以 fork。",
+      "在同一个界面里调度 Claude Code、Codex、Antigravity、OpenCode、Grok Build。用你自己的订阅。整个项目都可以 fork。",
     getStarted: "开始使用",
     sourceLink: "来偷我们的代码（合法地）",
     screenshotAlt: "Arclight Code 在同一个线程中运行 Claude、Codex、Muse 和 Gemini 子智能体",
     harnessTitle: "自带订阅",
     harnessBody:
-      "Arclight Code 不转售 token。用你现有的凭据接入 Claude Code、Codex、Antigravity、OpenCode、Cursor 或 Grok。我们负责调度，你的套餐还是你的。",
+      "Arclight Code 不转售 token。用你现有的凭据接入 Claude Code、Codex、Antigravity、OpenCode、Grok Build。我们负责调度，你的套餐还是你的。",
     googleSignIn: "Google 登录",
     harnessPoints: [
       "不转售密钥，不设额度上限。",

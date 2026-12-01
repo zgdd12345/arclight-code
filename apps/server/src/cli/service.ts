@@ -311,7 +311,9 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
               ? `Queued a restart of the Arclight Code service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
               : status.otherBaseDir !== undefined
                 ? `The Arclight Code service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
-                : "Arclight Code service is not installed.",
+                : status.installed
+                  ? `An Arclight Code service definition was found, but its data directory could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  : "Arclight Code service is not installed.",
         );
       }),
     ),
@@ -338,7 +340,9 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
         }
         const removed = yield* service.uninstall;
         yield* Console.log(
-          removed ? "Removed the Arclight Code service." : "Arclight Code service is not installed.",
+          removed
+            ? "Removed the Arclight Code service."
+            : "Arclight Code service is not installed.",
         );
       }),
     ),

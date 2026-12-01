@@ -6,7 +6,7 @@ export const ru: Messages = {
     defaultDescription:
       "Arclight Code. Открытый пульт управления ИИ-агентами для программирования.",
     socialImageAlt:
-      "Arclight Code: открытый пульт управления ИИ-агентами для программирования. Claude Code, Codex, Cursor, OpenCode, Grok и Antigravity.",
+      "Arclight Code: открытый пульт управления ИИ-агентами для программирования. Claude Code, Codex, OpenCode, Grok Build и Antigravity.",
     homeLabel: "Главная страница Arclight Code",
     download: "Установка",
     language: "Язык",
@@ -19,13 +19,13 @@ export const ru: Messages = {
     description: "Arclight Code. Открытый пульт управления ИИ-агентами для программирования.",
     heroTitle: ["Открытый пульт", "управления", "ИИ-агентами для кода."],
     heroSub:
-      "Управляйте Claude Code, Codex, Antigravity, OpenCode, Cursor и Grok из одного окна. Пользуйтесь своей подпиской. Форкайте всё целиком.",
+      "Управляйте Claude Code, Codex, Antigravity, OpenCode и Grok Build из одного окна. Пользуйтесь своей подпиской. Форкайте всё целиком.",
     getStarted: "Начать",
     sourceLink: "Украдите наш код (легально)",
     screenshotAlt: "Arclight Code запускает субагентов Claude, Codex, Muse и Gemini в одном треде",
     harnessTitle: "Со своей подпиской",
     harnessBody:
-      "Arclight Code не перепродаёт токены. Подключайте Claude Code, Codex, Antigravity, OpenCode, Cursor или Grok с учётными данными, которые у вас уже есть. Мы управляем агентами, тариф остаётся вашим.",
+      "Arclight Code не перепродаёт токены. Подключайте Claude Code, Codex, Antigravity, OpenCode или Grok Build с учётными данными, которые у вас уже есть. Мы управляем агентами, тариф остаётся вашим.",
     googleSignIn: "Вход через Google",
     harnessPoints: [
       "Никакой перепродажи ключей. Никаких лимитов.",

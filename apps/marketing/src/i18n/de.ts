@@ -5,7 +5,7 @@ export const de: Messages = {
     defaultTitle: "Arclight Code",
     defaultDescription: "Arclight Code. Die Open-Source-Steuerzentrale für Coding-Agenten.",
     socialImageAlt:
-      "Arclight Code: die Open-Source-Steuerzentrale für Coding-Agenten, mit Claude Code, Codex, Cursor, OpenCode, Grok und Antigravity.",
+      "Arclight Code: die Open-Source-Steuerzentrale für Coding-Agenten, mit Claude Code, Codex, OpenCode, Grok Build und Antigravity.",
     homeLabel: "Startseite von Arclight Code",
     download: "Installation",
     language: "Sprache",
@@ -18,14 +18,14 @@ export const de: Messages = {
     description: "Arclight Code. Die Open-Source-Steuerzentrale für Coding-Agenten.",
     heroTitle: ["Die Open-Source-", "Steuerzentrale", "für Coding-Agenten."],
     heroSub:
-      "Steuere Claude Code, Codex, Antigravity, OpenCode, Cursor und Grok von einer Oberfläche aus. Nutze dein eigenes Abo. Forke das ganze Ding.",
+      "Steuere Claude Code, Codex, Antigravity, OpenCode, Grok Build von einer Oberfläche aus. Nutze dein eigenes Abo. Forke das ganze Ding.",
     getStarted: "Erste Schritte",
     sourceLink: "Klau unseren Code (legal)",
     screenshotAlt:
       "Arclight Code führt Subagenten von Claude, Codex, Muse und Gemini in einem Thread aus",
     harnessTitle: "Bring dein eigenes Abo mit",
     harnessBody:
-      "Arclight Code verkauft keine Tokens weiter. Verbinde Claude Code, Codex, Antigravity, OpenCode, Cursor oder Grok mit den Zugangsdaten, die du schon hast. Wir orchestrieren sie, du behältst dein Abo.",
+      "Arclight Code verkauft keine Tokens weiter. Verbinde Claude Code, Codex, Antigravity, OpenCode oder Grok Build mit den Zugangsdaten, die du schon hast. Wir orchestrieren sie, du behältst dein Abo.",
     googleSignIn: "Google-Anmeldung",
     harnessPoints: [
       "Keine weiterverkauften Keys. Keine Kontingentgrenzen.",

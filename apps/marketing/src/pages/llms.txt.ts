@@ -7,7 +7,7 @@ import { siteUrl, SITE_TAGLINE } from "../lib/seo";
 export const GET: APIRoute = ({ site }) => {
   const body = `# ${SITE_NAME}
 
-> ${SITE_TAGLINE}. Arclight Code is a free, MIT-licensed fork of T3 Code. It runs Claude Code, Codex, Cursor, OpenCode, Grok, Antigravity, and other coding agents from one desktop, web, and mobile app.
+> ${SITE_TAGLINE}. Arclight Code is a free, MIT-licensed fork of T3 Code. It runs Claude Code, Codex, Grok Build, OpenCode, Antigravity, and other coding agents from one desktop, web, and mobile app.
 
 ## Project links
 
