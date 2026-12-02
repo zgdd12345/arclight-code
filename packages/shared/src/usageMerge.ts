@@ -1,6 +1,7 @@
 import {
   USAGE_MERGE_COMPATIBLE_SINCE,
   type EnvironmentId,
+  type ScopedProjectRef,
   type UsageBucket,
   type UsageProviderKind,
   type UsageSource,
@@ -41,6 +42,14 @@ export interface ModelTotals {
 /** When every record lacks rates, costUsd is unknown and must not be displayed as a dollar figure. */
 export function isModelCostUnknown(model: ModelTotals): boolean {
   return model.records > 0 && model.unpricedRecords >= model.records;
+}
+
+export function isUsageModelUnspecified({ provider, model }: ModelTotals): boolean {
+  return (
+    (provider === "grok" && model === "grok") ||
+    (provider === "pi" && model === "Tools/summaries") ||
+    (provider === "antigravity" && model === "antigravity-unknown")
+  );
 }
 
 export interface DailyTotals {
@@ -106,6 +115,15 @@ export interface MergedUsage {
   readonly duplicateSources: readonly string[];
   readonly contributingEnvironments: readonly EnvironmentId[];
   readonly contractMismatches: readonly UsageContractMismatch[];
+  readonly projects?: readonly ProjectUsage[];
+}
+
+export interface ProjectUsage {
+  readonly key: string | null;
+  readonly title: string | null;
+  readonly refs: readonly ScopedProjectRef[];
+  readonly totalTokens: number;
+  readonly buckets: readonly UsageBucket[];
 }
 
 // volumeId distinguishes machines sharing a hostname and home path.
@@ -218,15 +236,15 @@ function claimSources(
       }
       const supplemental =
         supplementalBucketsByEnvironment.get(environment.environmentId) ?? new Set<UsageBucket>();
-      let added = false;
+      const addedCells = new Set<string>();
       for (const bucket of bucketsForSource(environment.summary, source)) {
         const cell = bucketKey(bucket);
         if (seen.has(cell)) continue;
-        seen.add(cell);
+        addedCells.add(cell);
         supplemental.add(bucket);
-        added = true;
       }
-      if (!added) continue;
+      if (addedCells.size === 0) continue;
+      for (const cell of addedCells) seen.add(cell);
       supplementalBucketsByEnvironment.set(environment.environmentId, supplemental);
       sessionsByFingerprint.set(
         key,
@@ -329,6 +347,7 @@ const EMPTY_MERGED: MergedUsage = {
 export function mergeUsage(
   environments: readonly EnvironmentUsage[],
   expectedContractVersion: number,
+  byProject = false,
 ): MergedUsage {
   if (environments.length === 0) return EMPTY_MERGED;
 
@@ -338,7 +357,7 @@ export function mergeUsage(
     if (
       isCompatibleUsageContractVersion(environment.summary.contractVersion, expectedContractVersion)
     ) {
-      current.push(environment);
+      if (!byProject || environment.summary.projects !== undefined) current.push(environment);
     } else {
       contractMismatches.push({
         environmentId: environment.environmentId,
@@ -363,6 +382,86 @@ export function mergeUsage(
     duplicates,
   } = claimSources(current, sourceKey);
 
+  const contributions = current.map((environment) => ({
+    environmentId: environment.environmentId,
+    ...ownedContribution(
+      environment,
+      ownerScanByFingerprint,
+      supplementalBucketsByEnvironment.get(environment.environmentId) ?? new Set(),
+      sessionsByFingerprint,
+      sourceKey,
+    ),
+  }));
+
+  return {
+    ...sumUsage(contributions),
+    duplicateSources: duplicates,
+    contributingEnvironments: contributions
+      .filter((contribution) => contribution.buckets.length > 0)
+      .map((contribution) => contribution.environmentId),
+    contractMismatches,
+    ...(byProject ? { projects: collectProjects(current, contributions) } : {}),
+  };
+}
+
+function collectProjects(
+  environments: readonly EnvironmentUsage[],
+  contributions: readonly { readonly buckets: readonly UsageBucket[] }[],
+): readonly ProjectUsage[] {
+  const projects = new Map<
+    string | null,
+    {
+      key: string | null;
+      title: string | null;
+      refs: ScopedProjectRef[];
+      totalTokens: number;
+      buckets: UsageBucket[];
+    }
+  >();
+  for (const { environmentId, summary } of environments) {
+    for (const project of summary.projects ?? []) {
+      const existing = projects.get(project.key);
+      const entry = existing ?? {
+        key: project.key,
+        title: project.title,
+        refs: [],
+        totalTokens: 0,
+        buckets: [],
+      };
+      if (project.projectId !== undefined) {
+        if (entry.refs.length === 0) entry.title = project.title;
+        entry.refs.push({ environmentId, projectId: project.projectId });
+      }
+      projects.set(project.key, entry);
+    }
+  }
+  for (const { buckets } of contributions) {
+    for (const bucket of buckets) {
+      const key = bucket.projectKey ?? null;
+      const entry = projects.get(key) ?? { key, title: key, refs: [], totalTokens: 0, buckets: [] };
+      entry.totalTokens += bucketTokens(bucket);
+      entry.buckets.push(bucket);
+      projects.set(key, entry);
+    }
+  }
+  return [...projects.values()].sort(
+    (a, b) => b.totalTokens - a.totalTokens || (a.title ?? "").localeCompare(b.title ?? ""),
+  );
+}
+
+export function summarizeProjectUsage(project: ProjectUsage): MergedUsage {
+  return {
+    ...EMPTY_MERGED,
+    ...sumUsage([{ buckets: project.buckets, sessionsByProvider: new Map() }]),
+  };
+}
+
+function sumUsage(
+  contributions: readonly {
+    readonly buckets: readonly UsageBucket[];
+    readonly sessionsByProvider: ReadonlyMap<UsageProviderKind, number>;
+  }[],
+) {
   let costUsd = 0;
   let uncachedInputTokens = 0;
   let cachedInputTokens = 0;
@@ -411,18 +510,7 @@ export function mergeUsage(
       byProvider: Map<UsageProviderKind, { costUsd: number; totalTokens: number }>;
     }
   >();
-  const contributingEnvironments: EnvironmentId[] = [];
-
-  for (const environment of current) {
-    const { buckets, sessionsByProvider } = ownedContribution(
-      environment,
-      ownerScanByFingerprint,
-      supplementalBucketsByEnvironment.get(environment.environmentId) ?? new Set(),
-      sessionsByFingerprint,
-      sourceKey,
-    );
-    if (buckets.length > 0) contributingEnvironments.push(environment.environmentId);
-
+  for (const { buckets, sessionsByProvider } of contributions) {
     for (const [providerKind, providerSessions] of sessionsByProvider) {
       sessions += providerSessions;
       if (providerSessions === 0) continue;
@@ -617,8 +705,5 @@ export function mergeUsage(
       ...speedCost,
       standard: Math.max(0, costUsd - speedCost.fast - speedCost.ultrafast),
     },
-    duplicateSources: duplicates,
-    contributingEnvironments,
-    contractMismatches,
   };
 }

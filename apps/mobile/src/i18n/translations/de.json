@@ -5881,5 +5881,22 @@
   "ad208e3e32c85029": "Alle ausblenden",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "2e846e22c8b45dac": "Token-Verbrauch",
+  "398dc7acbc98545d": "Nach Projekt",
+  "e818221ef80fda05": "Aktualisiere {environments}, um den Token-Verbrauch nach Projekt anzuzeigen.",
+  "5034d6cc112496ea": "Nicht zugeordneter Verbrauch",
+  "3d2cc45d2299ea6b": "Tokens nach Projekt",
+  "f61ce0873fccec6f": "Modell unbekannt",
+  "09a8120745ad08a5": "Kein Projektverbrauch in diesem Zeitraum.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " Tokens"
+  ],
+  "9eda62107551fc6d": "Alle Projekte",
+  "1920c817feddcd6f": "Dieses Projekt ist in den ausgewählten Umgebungen nicht verfügbar."
 }

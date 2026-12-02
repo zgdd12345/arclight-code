@@ -5881,5 +5881,22 @@
   "ad208e3e32c85029": "Dölj alla",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "2e846e22c8b45dac": "Tokenanvändning",
+  "398dc7acbc98545d": "Per projekt",
+  "e818221ef80fda05": "Uppdatera {environments} för att se användningen per projekt i de miljöerna.",
+  "5034d6cc112496ea": "Användning utan projekttillhörighet",
+  "3d2cc45d2299ea6b": "Token per projekt",
+  "f61ce0873fccec6f": "Modell ej angiven",
+  "09a8120745ad08a5": "Ingen projektanvändning under den här perioden.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " token"
+  ],
+  "9eda62107551fc6d": "Alla projekt",
+  "1920c817feddcd6f": "Projektet är inte tillgängligt i de valda miljöerna."
 }

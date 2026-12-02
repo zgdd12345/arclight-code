@@ -172,6 +172,10 @@ describe("scan cache round trip", () => {
     expect(restored.size).toBe(4);
     expect(restored).toEqual(original);
     const encoded = parse(makeScanCacheWriter()(original, {}));
+    const version18 = decodeScanCache({ ...encoded, version: 18 }, TEST_FORMAT_MAP);
+    expect(version18.get("/grok.jsonl")).toEqual(original.get("/grok.jsonl"));
+    expect(version18.get("/codex.jsonl")?.records).toEqual(original.get("/codex.jsonl")?.records);
+    expect(version18.get("/codex.jsonl")?.size).toBe(-1);
     const { mt: _dates, ...undated } = encoded.files["/codex.jsonl"]!;
     const reparsed = decodeScanCache(
       { ...encoded, files: { ...encoded.files, "/codex.jsonl": undated } },
@@ -184,7 +188,7 @@ describe("scan cache round trip", () => {
   });
 
   it.each([5, 6, 7, 8, 10, 11, 12, 13])(
-    "retains v%s history and compatible positions but invalidates obsolete state",
+    "retains v%s history and invalidates obsolete positions for workspace attribution",
     (version) => {
       const original = cacheWith([["/gone.jsonl", 100, [record({ speed: "fast" })]]]);
       original.set("/gone-codex.jsonl", {
@@ -240,38 +244,17 @@ describe("scan cache round trip", () => {
       };
 
       const restored = decodeScanCache(JSON.parse(JSON.stringify(legacy)), TEST_FORMAT_MAP);
-      expect(restored.get("/gone.jsonl")).toEqual(
-        version >= 13
-          ? original.get("/gone.jsonl")
-          : {
-              ...original.get("/gone.jsonl"),
-              size: -1,
-              position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
-            },
-      );
-      expect(restored.get("/gone-codex.jsonl")).toEqual({
-        ...original.get("/gone-codex.jsonl"),
-        size: -1,
-        position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
-      });
-      expect(restored.get("/clean-codex.jsonl")).toEqual({
-        ...cleanCodex,
-        size: -1,
-        position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
-      });
-      expect(restored.get("/gone-pi.jsonl")).toEqual(
-        version >= 6
-          ? original.get("/gone-pi.jsonl")
-          : {
-              ...original.get("/gone-pi.jsonl"),
-              size: -1,
-              position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
-            },
-      );
+      for (const [file, entry] of original) {
+        expect(restored.get(file)).toEqual({
+          ...entry,
+          size: -1,
+          position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
+        });
+      }
     },
   );
 
-  it("re-parses a v14 Codex entry that skipped records and restarts a clean one when it grows", () => {
+  it("re-parses both clean and incomplete v14 Codex transcripts", () => {
     const codex = (malformedRecords: readonly number[]): CachedFile => ({
       size: 10,
       mtimeMs: 100,
@@ -295,9 +278,9 @@ describe("scan cache round trip", () => {
       size: -1,
       position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
     });
-    // Served while unchanged, but its state predates the latest snapshot time, so it cannot resume.
     expect(restored.get("/clean-codex.jsonl")).toEqual({
       ...codex([]),
+      size: -1,
       position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
     });
     // The migrated entries persist without a state and load again under the current version.
@@ -306,7 +289,7 @@ describe("scan cache round trip", () => {
     );
   });
 
-  it("restarts a grown v15 Codex entry, whose baseline time can be older than its totals", () => {
+  it("keeps v15 Codex usage while discarding the saved scan position", () => {
     const request = {
       input_tokens: 100,
       cached_input_tokens: 0,
@@ -337,6 +320,7 @@ describe("scan cache round trip", () => {
       decodeScanCache({ ...current, version: 15 }, TEST_FORMAT_MAP).get("/codex.jsonl"),
     ).toEqual({
       ...entry,
+      size: -1,
       position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
     });
     expect(decodeScanCache(current, TEST_FORMAT_MAP).get("/codex.jsonl")).toEqual(entry);

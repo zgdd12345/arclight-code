@@ -5883,5 +5883,22 @@
   "ad208e3e32c85029": "Ukryj wszystko",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Wywołania narzędzi na czacie",
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
+  "2e846e22c8b45dac": "Zużycie tokenów",
+  "398dc7acbc98545d": "Według projektu",
+  "e818221ef80fda05": "Zaktualizuj {environments}, aby wyświetlić zużycie według projektu w tych środowiskach.",
+  "5034d6cc112496ea": "Zużycie bez przypisanego projektu",
+  "3d2cc45d2299ea6b": "Tokeny według projektu",
+  "f61ce0873fccec6f": "Model nieokreślony",
+  "09a8120745ad08a5": "Brak zużycia przypisanego do projektów w tym okresie.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokenów"
+  ],
+  "9eda62107551fc6d": "Wszystkie projekty",
+  "1920c817feddcd6f": "Ten projekt jest niedostępny w wybranych środowiskach."
 }

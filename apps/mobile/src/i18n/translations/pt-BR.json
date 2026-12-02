@@ -5875,5 +5875,22 @@
   "ad208e3e32c85029": "Ocultar todas",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
+  "2e846e22c8b45dac": "Uso de tokens",
+  "398dc7acbc98545d": "Por projeto",
+  "e818221ef80fda05": "Atualize {environments} para ver o uso por projeto nesses ambientes.",
+  "5034d6cc112496ea": "Uso sem atribuição",
+  "3d2cc45d2299ea6b": "Tokens por projeto",
+  "f61ce0873fccec6f": "Modelo não identificado",
+  "09a8120745ad08a5": "Não há uso por projeto neste período.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "Todos os projetos",
+  "1920c817feddcd6f": "Este projeto está indisponível nos ambientes selecionados."
 }

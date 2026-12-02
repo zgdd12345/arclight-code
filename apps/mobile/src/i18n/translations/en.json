@@ -5883,5 +5883,22 @@
   "ad208e3e32c85029": "Hide all",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "2e846e22c8b45dac": "Token usage",
+  "398dc7acbc98545d": "By project",
+  "e818221ef80fda05": "Update {environments} to see project usage from those environments.",
+  "5034d6cc112496ea": "Unattributed usage",
+  "3d2cc45d2299ea6b": "Tokens by project",
+  "f61ce0873fccec6f": "Model unspecified",
+  "09a8120745ad08a5": "No project usage in this period.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "All projects",
+  "1920c817feddcd6f": "This project is unavailable in the selected environments."
 }

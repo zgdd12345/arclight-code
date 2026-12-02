@@ -3320,10 +3320,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "en el ordenador que abrió esta página"
-      ]
+      "c": [" ", "en el ordenador que abrió esta página"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3335,10 +3332,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· quien lo ejecute obtiene este acceso"
-      ]
+      "c": [" ", "· quien lo ejecute obtiene este acceso"]
     }
   ],
   "c54cc9c75db9dc58": "Aprueba solo un inicio de sesión que acabes de iniciar.",
@@ -13306,5 +13300,25 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "2e846e22c8b45dac": "Uso de tokens",
+  "0fdc2e47bbace99d": "Ver uso",
+  "398dc7acbc98545d": "Por proyecto",
+  "e818221ef80fda05": "Actualiza {environments} para ver el uso por proyecto en esos entornos.",
+  "aad507377c5c848e": "Por proyecto",
+  "5034d6cc112496ea": "Uso sin asignar",
+  "f61ce0873fccec6f": "Modelo sin especificar",
+  "51469c033ce7981a": "Tokens por proyecto",
+  "09a8120745ad08a5": "No hay uso por proyecto en este periodo.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "Todos los proyectos",
+  "1920c817feddcd6f": "Este proyecto no está disponible en los entornos seleccionados.",
+  "3998c67c2898b9c5": "Por modelo"
 }

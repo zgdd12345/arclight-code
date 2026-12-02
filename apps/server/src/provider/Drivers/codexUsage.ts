@@ -1,10 +1,12 @@
 import type { CodexSettings } from "@t3tools/contracts";
+import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import {
   parseTimestampMs,
+  UsageSessionWorkspace,
   type ProviderUsageReader,
   type TranscriptUsageFormat,
   type UsageRecord,
@@ -13,6 +15,7 @@ import {
 import type { UsageTokenTotals } from "@t3tools/contracts";
 
 import * as CodexUsageHistory from "../../usage/CodexUsageHistory.ts";
+import { sourceControlDefinitions } from "../../sourceControl/sourceControlDefinitions.ts";
 import { resolveCodexHomeLayout } from "./CodexHomeLayout.ts";
 
 const TokenCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
@@ -137,6 +140,7 @@ export const CodexScanState = Schema.Struct({
   model: Schema.mutableKey(Schema.String),
   speed: Schema.mutableKey(CodexSpeed),
   sessionId: Schema.mutableKey(Schema.String),
+  workspace: Schema.mutableKey(Schema.optionalKey(UsageSessionWorkspace)),
   lastUsageSignature: Schema.mutableKey(Schema.NullOr(Schema.String)),
   lastCumulativeUsage: Schema.mutableKey(Schema.NullOr(CodexTokenUsage)),
   // Optional so scan states cached before these fields existed stay valid.
@@ -232,6 +236,22 @@ function parseCodexRecord(parsed: unknown, state: CodexScanState): readonly Usag
     state.sawSessionMeta = true;
     const id = payloadRecord["id"] ?? payloadRecord["session_id"];
     if (typeof id === "string") state.sessionId = id;
+    const cwd = typeof payloadRecord["cwd"] === "string" ? payloadRecord["cwd"].trim() : "";
+    const git = payloadRecord["git"];
+    const remote =
+      typeof git === "object" && git !== null && "repository_url" in git
+        ? git.repository_url
+        : undefined;
+    const repositoryKey =
+      typeof remote === "string" && parseGitRemoteRepository(remote) !== null
+        ? sourceControlDefinitions.repositoryKeyFromRemote(remote)
+        : undefined;
+    if (cwd || repositoryKey) {
+      state.workspace = {
+        ...(cwd ? { cwd } : {}),
+        ...(repositoryKey ? { repositoryKey } : {}),
+      };
+    }
     if (typeof payloadRecord["model_provider"] === "string") {
       state.modelProvider = payloadRecord["model_provider"];
     }
@@ -468,6 +488,7 @@ function codexRequestRecord(
     timestampMs,
     model,
     sessionId: state.sessionId,
+    ...(state.workspace === undefined ? {} : { workspace: state.workspace }),
     totals,
     reportedCostUsd: null,
     speed,
@@ -496,6 +517,8 @@ export const codexUsageFormat: TranscriptUsageFormat<CodexScanState> = {
       type: true,
       id: true,
       session_id: true,
+      cwd: true,
+      git: { repository_url: true },
       model_provider: true,
       turn_id: true,
       response_id: true,

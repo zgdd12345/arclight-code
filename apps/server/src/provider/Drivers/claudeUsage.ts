@@ -1,6 +1,7 @@
 import type { ClaudeSettings } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import {
@@ -15,19 +16,26 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 // Claude Code uses this model for local placeholders that never reached the API.
 export const CLAUDE_SYNTHETIC_MODEL = "<synthetic>";
 
+const ClaudeScanState = Schema.Struct({
+  cwd: Schema.mutableKey(Schema.optionalKey(Schema.NonEmptyString)),
+});
+
 /**
  * Claude Code repeats a message's `dedupeKey` for each assistant content block.
  * Subagent blocks can progress from stream-start to final usage, so callers
  * must count each key once using the maximum of each token channel.
  */
-export function parseClaudeLine(line: string): readonly UsageRecord[] {
+export function parseClaudeLine(
+  line: string,
+  state: typeof ClaudeScanState.Type = {},
+): readonly UsageRecord[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
   } catch {
     return [];
   }
-  return parseClaudeRecord(parsed);
+  return parseClaudeRecord(parsed, state);
 }
 
 function cacheCreation1h(usage: Record<string, unknown>): { cacheCreation1hTokens?: number } {
@@ -37,10 +45,17 @@ function cacheCreation1h(usage: Record<string, unknown>): { cacheCreation1hToken
   return tokens > 0 ? { cacheCreation1hTokens: tokens } : {};
 }
 
-function parseClaudeRecord(parsed: unknown): readonly UsageRecord[] {
+function parseClaudeRecord(
+  parsed: unknown,
+  state: typeof ClaudeScanState.Type = {},
+): readonly UsageRecord[] {
   if (typeof parsed !== "object" || parsed === null) return [];
 
   const record = parsed as Record<string, unknown>;
+  if (state.cwd === undefined && (record["type"] === "user" || record["type"] === "assistant")) {
+    const cwd = typeof record["cwd"] === "string" ? record["cwd"].trim() : "";
+    if (cwd) state.cwd = cwd;
+  }
   if (record["type"] !== "assistant") return [];
 
   const message = record["message"];
@@ -69,6 +84,7 @@ function parseClaudeRecord(parsed: unknown): readonly UsageRecord[] {
     timestampMs,
     model,
     sessionId: typeof record["sessionId"] === "string" ? record["sessionId"] : "",
+    ...(state.cwd === undefined ? {} : { workspace: { cwd: state.cwd } }),
     totals: {
       uncachedInputTokens: tokenCount(usageRecord["input_tokens"]),
       cachedInputTokens: tokenCount(usageRecord["cache_read_input_tokens"]),
@@ -102,6 +118,7 @@ function parseClaudeRecord(parsed: unknown): readonly UsageRecord[] {
       timestampMs,
       model: advisorModel,
       sessionId: executor.sessionId,
+      ...(executor.workspace === undefined ? {} : { workspace: executor.workspace }),
       totals: {
         uncachedInputTokens: tokenCount(advisor["input_tokens"]),
         cachedInputTokens: tokenCount(advisor["cache_read_input_tokens"]),
@@ -118,19 +135,21 @@ function parseClaudeRecord(parsed: unknown): readonly UsageRecord[] {
   return records;
 }
 
-export const claudeUsageFormat: TranscriptUsageFormat<void> = {
+export const claudeUsageFormat = {
   selectFields: {
     type: true,
     timestamp: true,
     requestId: true,
     sessionId: true,
+    cwd: true,
     costUSD: true,
     message: { id: true, model: true, usage: true },
   },
-  usageMarkers: ['"usage"'],
-  parseLine: (line) => parseClaudeLine(line),
-  parseProjected: (projected) => parseClaudeRecord(projected),
-};
+  usageMarkers: ['"usage"', '"cwd"'],
+  parseLine: parseClaudeLine,
+  parseProjected: parseClaudeRecord,
+  state: { initial: () => ({}), schema: ClaudeScanState },
+} satisfies TranscriptUsageFormat<typeof ClaudeScanState.Type>;
 
 export const claudeUsageReader: ProviderUsageReader<ClaudeSettings, Path.Path> = {
   kind: "transcripts",

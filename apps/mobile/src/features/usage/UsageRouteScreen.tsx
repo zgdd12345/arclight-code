@@ -2,7 +2,8 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EnvironmentId, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@t3tools/contracts";
-import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
+import { type StaticScreenProps, useIsFocused } from "@react-navigation/native";
+import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
@@ -11,8 +12,11 @@ import {
 import {
   isCompatibleUsageContractVersion,
   isModelCostUnknown,
+  isUsageModelUnspecified,
+  summarizeProjectUsage,
   type DailyTotals,
   type MergedUsage,
+  type ProjectUsage,
 } from "@t3tools/shared/usageMerge";
 import {
   enumerateDays,
@@ -26,7 +30,7 @@ import {
 import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react-native";
 import { use, useRef, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -50,11 +54,12 @@ import { UsageLimitsSection } from "./UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
 import { PROVIDER_LABEL, useProviderColors, useUsageMixColors } from "./usageProviders";
 
-type UsageView = UsageChartMetric | "limits";
+type UsageView = UsageChartMetric | "limits" | "projects";
 const VIEW_OPTIONS = [
   { value: "cost", label: msg("Cost", { $context: "usage view tab" }) },
   { value: "tokens", label: msg("Tokens", { $context: "usage view tab" }) },
   { value: "limits", label: msg("Limits", { $context: "usage view tab, subscription limits" }) },
+  { value: "projects", label: msg("By project") },
 ] as const satisfies readonly { value: UsageView; label: string }[];
 
 const WINDOW_OPTIONS = [
@@ -87,14 +92,38 @@ const WIDE_WIDTH = 600;
 const MAX_CONTENT_WIDTH = 1080;
 const providerLabel = (provider: UsageProviderKind) => PROVIDER_LABEL[provider];
 
-export function UsageRouteScreen(props: { readonly workspace?: boolean }) {
-  const route = useRoute<RouteProp<{ Usage: { tab?: string } | undefined }, "Usage">>();
-  return <UsageScreen workspace={props.workspace} tabParam={route.params?.tab} />;
+export function UsageRouteScreen({
+  route,
+}: StaticScreenProps<
+  | {
+      readonly tab?: "usage" | "projects";
+      readonly projectRef?: string;
+    }
+  | undefined
+>) {
+  return (
+    <UsageScreen
+      key={`${route.params?.tab ?? ""}:${route.params?.projectRef ?? ""}`}
+      initialView={
+        route.params?.tab === "projects"
+          ? "projects"
+          : route.params?.tab === "usage"
+            ? "cost"
+            : "limits"
+      }
+      projectRef={route.params?.projectRef}
+    />
+  );
+}
+
+export function UsageWorkspaceScreen() {
+  return <UsageScreen workspace />;
 }
 
 function UsageScreen(props: {
   readonly workspace?: boolean;
-  readonly tabParam: string | undefined;
+  readonly initialView?: UsageView;
+  readonly projectRef?: string | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -106,18 +135,16 @@ function UsageScreen(props: {
   }));
   const insets = useSafeAreaInsets();
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
-  const [selection, setSelection] = useState(() => ({
-    params: props.tabParam,
-    view: (props.tabParam === "usage" ? "cost" : "limits") as UsageView,
-  }));
-  if (selection.params !== props.tabParam) {
-    setSelection({
-      params: props.tabParam,
-      view: props.tabParam === "usage" ? "cost" : "limits",
-    });
-  }
-  const { view } = selection;
-  const setView = (view: UsageView) => setSelection({ params: props.tabParam, view });
+  const [view, setView] = useState<UsageView>(props.initialView ?? "limits");
+  const [projectSelection, setProjectSelection] = useState<
+    | {
+        readonly ref: string;
+      }
+    | {
+        readonly key: string | null;
+      }
+    | null
+  >(props.projectRef === undefined ? null : { ref: props.projectRef });
   const [measuredWidth, setWidth] = useState(0);
   // A workspace pane knows its width in the render that resizes it; measuring lags a frame.
   const width = useWorkspaceSettledContentWidth() ?? measuredWidth;
@@ -128,10 +155,11 @@ function UsageScreen(props: {
   }));
   const { days: windowDays, window } = windowSelection;
   const isPast24Hours = windowDays === 1;
+  const showingProjects = view === "projects";
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
     useState<ReadonlySet<EnvironmentId> | null>(null);
   const { merged, environments, selectedEnvironments, isPending, refresh } = useUsage(
-    window,
+    showingProjects ? { ...window, byProject: true } : window,
     selectedEnvironmentIds,
     !headerOnly,
   );
@@ -216,6 +244,18 @@ function UsageScreen(props: {
     isPast24Hours,
     timeZone: window.timeZone,
   };
+  const projects = merged.projects ?? [];
+  const selectedProject =
+    projectSelection !== null
+      ? (projects.find((project) =>
+          "key" in projectSelection
+            ? project.key === projectSelection.key
+            : project.refs.some((ref) => scopedProjectKey(ref) === projectSelection.ref),
+        ) ?? null)
+      : undefined;
+  const olderProjectServers = selectedEnvironments.filter(
+    (environment) => environment.summary !== null && environment.summary.projects === undefined,
+  );
   const providers = <ProviderSection merged={merged} metric={metric} compact={wide} />;
 
   const showEnvironmentFilter = environments.length > 0 || selectedEnvironmentIds !== null;
@@ -301,7 +341,7 @@ function UsageScreen(props: {
               />
             )}
             <Animated.View
-              key={showingLimits ? "limits" : "usage"}
+              key={showingLimits ? "limits" : showingProjects ? "projects" : "usage"}
               entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
               className="gap-6"
             >
@@ -324,7 +364,9 @@ function UsageScreen(props: {
                       size="compact"
                     />
                   )}
-                  <ChatGptUsageSummary selectedEnvironmentIds={selectedEnvironmentIds} />
+                  {showingProjects ? null : (
+                    <ChatGptUsageSummary selectedEnvironmentIds={selectedEnvironmentIds} />
+                  )}
                   {merged.duplicateSources.length > 0 ? (
                     <Text className="text-sm text-foreground-muted">
                       <T>
@@ -363,44 +405,72 @@ function UsageScreen(props: {
                         </Text>
                       ))}
                       <UsageUpdating dimmed={progress.dimmed} label={progress.label}>
-                        {wide ? (
-                          <View className="flex-row gap-6">
-                            <View className="w-72 gap-6">
-                              <View className="rounded-[24px] border-continuous bg-grouped-card p-4">
-                                <UsageSummary merged={merged} metric={metric} />
-                              </View>
-                              {providers}
-                            </View>
-                            <View className="min-w-0 flex-1">
-                              <ChartCard
-                                {...chart}
-                                height={WIDE_CHART_HEIGHT}
-                                fill
-                                title={
-                                  isPast24Hours
-                                    ? metric === "cost"
-                                      ? gt("Hourly cost")
-                                      : gt("Hourly processed tokens")
-                                    : metric === "cost"
-                                      ? gt("Daily cost")
-                                      : gt("Daily processed tokens")
-                                }
-                              />
-                            </View>
-                          </View>
+                        {showingProjects ? (
+                          <>
+                            {olderProjectServers.length > 0 ? (
+                              <Text className="text-sm text-foreground-muted">
+                                {gt(
+                                  "Update {environments} to see project usage from those environments.",
+                                  {
+                                    environments: olderProjectServers
+                                      .map(({ label }) => label)
+                                      .join(", "),
+                                  },
+                                )}
+                              </Text>
+                            ) : null}
+                            <ProjectUsageSection
+                              projects={projects}
+                              selected={selectedProject}
+                              onSelect={(project) =>
+                                setProjectSelection(project === null ? null : { key: project.key })
+                              }
+                              chart={chart}
+                              wide={wide}
+                            />
+                          </>
                         ) : (
                           <>
-                            <ChartCard {...chart} height={CHART_HEIGHT} />
-                            {providers}
+                            {wide ? (
+                              <View className="flex-row gap-6">
+                                <View className="w-72 gap-6">
+                                  <View className="rounded-[24px] border-continuous bg-grouped-card p-4">
+                                    <UsageSummary merged={merged} metric={metric} />
+                                  </View>
+                                  {providers}
+                                </View>
+                                <View className="min-w-0 flex-1">
+                                  <ChartCard
+                                    {...chart}
+                                    height={WIDE_CHART_HEIGHT}
+                                    fill
+                                    title={
+                                      isPast24Hours
+                                        ? metric === "cost"
+                                          ? gt("Hourly cost")
+                                          : gt("Hourly processed tokens")
+                                        : metric === "cost"
+                                          ? gt("Daily cost")
+                                          : gt("Daily processed tokens")
+                                    }
+                                  />
+                                </View>
+                              </View>
+                            ) : (
+                              <>
+                                <ChartCard {...chart} height={CHART_HEIGHT} />
+                                {providers}
+                              </>
+                            )}
+                            <TotalsSection
+                              merged={merged}
+                              isPast24Hours={isPast24Hours}
+                              columns={width >= 900 ? 6 : wide ? 3 : 2}
+                            />
+                            <CostSection merged={merged} wide={wide} />
+                            <ModelsSection merged={merged} metric={metric} columns={wide ? 2 : 1} />
                           </>
                         )}
-                        <TotalsSection
-                          merged={merged}
-                          isPast24Hours={isPast24Hours}
-                          columns={width >= 900 ? 6 : wide ? 3 : 2}
-                        />
-                        <CostSection merged={merged} wide={wide} />
-                        <ModelsSection merged={merged} metric={metric} columns={wide ? 2 : 1} />
                       </UsageUpdating>
                     </>
                   )}
@@ -535,6 +605,111 @@ function ChartCard(props: {
           ))}
         </View>
       </View>
+    </View>
+  );
+}
+
+function ProjectUsageSection({
+  projects,
+  selected,
+  onSelect,
+  chart,
+  wide,
+}: {
+  readonly projects: readonly ProjectUsage[];
+  readonly selected: ProjectUsage | null | undefined;
+  readonly onSelect: (project: ProjectUsage | null) => void;
+  readonly chart: Omit<Parameters<typeof ChartCard>[0], "height" | "fill" | "title">;
+  readonly wide: boolean;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const title = (project: ProjectUsage) => project.title ?? gt("Unattributed usage");
+  if (selected === undefined) {
+    const ranked = projects.filter((project) => project.buckets.length > 0);
+    return (
+      <SettingsSection title={gt("Tokens by project")}>
+        {ranked.length === 0 ? (
+          <Text className="p-4 text-sm text-foreground-muted">
+            <T>No project usage in this period.</T>
+          </Text>
+        ) : (
+          ranked.map((project, index) => (
+            <Pressable
+              key={project.key ?? "unattributed"}
+              accessibilityRole="button"
+              className={cn(
+                "min-h-12 flex-row items-center gap-4 p-4 active:bg-card",
+                index > 0 && "border-t border-border-subtle",
+              )}
+              onPress={() => onSelect(project)}
+            >
+              <Text className="min-w-0 flex-1 text-base text-foreground" numberOfLines={2}>
+                {title(project)}
+              </Text>
+              <Text className="text-sm tabular-nums text-foreground">
+                <T>
+                  <Var>{formatCount(project.totalTokens, locale)}</Var> tokens
+                </T>
+              </Text>
+            </Pressable>
+          ))
+        )}
+      </SettingsSection>
+    );
+  }
+
+  const usage = selected === null ? null : summarizeProjectUsage(selected);
+  const daily =
+    !chart.isPast24Hours || usage === null
+      ? (usage?.daily ?? [])
+      : usage.hourly.map((hour) => ({ ...hour, day: hour.hourStart }));
+  return (
+    <View className="gap-4">
+      <Pressable
+        accessibilityRole="button"
+        className="min-h-11 self-start justify-center"
+        onPress={() => onSelect(null)}
+      >
+        <Text className="text-base text-accent-foreground">
+          <T>All projects</T>
+        </Text>
+      </Pressable>
+      {selected === null || usage === null ? (
+        <Text className="py-6 text-sm text-foreground-muted">
+          <T>This project is unavailable in the selected environments.</T>
+        </Text>
+      ) : (
+        <>
+          <View className="gap-1">
+            <Text className="text-xl font-t3-semibold text-foreground">{title(selected)}</Text>
+            <Text className="text-base tabular-nums text-foreground-muted">
+              <T>
+                <Var>{formatCount(usage.totalTokens, locale)}</Var> tokens
+              </T>
+            </Text>
+          </View>
+          {usage.records === 0 ? (
+            <Text className="py-6 text-sm text-foreground-muted">
+              <T>No project usage in this period.</T>
+            </Text>
+          ) : (
+            <>
+              <ChartCard
+                {...chart}
+                merged={usage}
+                metric="tokens"
+                daily={daily}
+                height={wide ? WIDE_CHART_HEIGHT : CHART_HEIGHT}
+                title={
+                  chart.isPast24Hours ? gt("Hourly processed tokens") : gt("Daily processed tokens")
+                }
+              />
+              <ModelsSection merged={usage} metric="tokens" columns={wide ? 2 : 1} project />
+            </>
+          )}
+        </>
+      )}
     </View>
   );
 }
@@ -850,10 +1025,12 @@ function ModelsSection(props: {
   readonly merged: MergedUsage;
   readonly metric: UsageChartMetric;
   readonly columns: 1 | 2;
+  readonly project?: true;
 }) {
   const { merged, metric } = props;
   const colors = useProviderColors();
   const gt = useGT();
+  const locale = useLocale();
   if (merged.models.length === 0) return null;
 
   // Hermes lacks toSorted.
@@ -882,33 +1059,39 @@ function ModelsSection(props: {
             />
             <View className="min-w-0 flex-1 gap-0.5">
               <Text className="text-base text-foreground" numberOfLines={1}>
-                {model.model}
+                {props.project && isUsageModelUnspecified(model)
+                  ? gt("Model unspecified")
+                  : model.model}
               </Text>
               <Text className="text-sm text-foreground-muted">
-                {metric === "tokens"
-                  ? isModelCostUnknown(model)
-                    ? gt("{share} of tokens · no known rates", {
-                        share: formatPercent(model.tokenShare),
-                      })
-                    : gt("{share} of tokens · {cost}", {
-                        share: formatPercent(model.tokenShare),
-                        cost: formatUsd(model.costUsd),
-                      })
-                  : isModelCostUnknown(model)
-                    ? gt("no known rates · {tokens} {n, plural, one {token} other {tokens}}", {
-                        n: Math.round(model.totalTokens),
-                        tokens: formatTokens(model.totalTokens),
-                      })
-                    : gt("{share} of cost · {tokens} {n, plural, one {token} other {tokens}}", {
-                        n: Math.round(model.totalTokens),
-                        share: formatPercent(model.costShare),
-                        tokens: formatTokens(model.totalTokens),
-                      })}
+                {props.project
+                  ? PROVIDER_LABEL[model.provider]
+                  : metric === "tokens"
+                    ? isModelCostUnknown(model)
+                      ? gt("{share} of tokens · no known rates", {
+                          share: formatPercent(model.tokenShare),
+                        })
+                      : gt("{share} of tokens · {cost}", {
+                          share: formatPercent(model.tokenShare),
+                          cost: formatUsd(model.costUsd),
+                        })
+                    : isModelCostUnknown(model)
+                      ? gt("no known rates · {tokens} {n, plural, one {token} other {tokens}}", {
+                          n: Math.round(model.totalTokens),
+                          tokens: formatTokens(model.totalTokens),
+                        })
+                      : gt("{share} of cost · {tokens} {n, plural, one {token} other {tokens}}", {
+                          n: Math.round(model.totalTokens),
+                          share: formatPercent(model.costShare),
+                          tokens: formatTokens(model.totalTokens),
+                        })}
               </Text>
             </View>
             <Text className="text-base tabular-nums text-foreground">
               {metric === "tokens"
-                ? formatTokens(model.totalTokens)
+                ? props.project
+                  ? formatCount(model.totalTokens, locale)
+                  : formatTokens(model.totalTokens)
                 : isModelCostUnknown(model)
                   ? gt("Unpriced", { $context: "model with no known price" })
                   : formatUsd(model.costUsd)}

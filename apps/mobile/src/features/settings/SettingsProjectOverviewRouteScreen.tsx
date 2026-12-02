@@ -7,6 +7,7 @@ import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
+import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -144,6 +145,7 @@ function ProjectOverviewContent(props: {
   readonly onProjectRemoved: (projectKey: string | null) => void;
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const { isRemoving, setIsRemoving, startRemoval, finishRemoval } = props;
   const representative = props.members[0]!;
   const displayName = deriveProjectGroupLabel({
@@ -348,6 +350,18 @@ function ProjectOverviewContent(props: {
       </View>
 
       <SettingsSection title={gt("Project")}>
+        <SettingsActionRow
+          icon="chart.bar.xaxis"
+          label={gt("Token usage")}
+          onPress={() =>
+            navigation.navigate("SettingsUsage", {
+              tab: "projects",
+              projectRef: scopedProjectKey(
+                scopeProjectRef(representative.environmentId, representative.id),
+              ),
+            })
+          }
+        />
         <View className="gap-3 p-4">
           <Text className="text-sm font-t3-medium text-foreground-muted">
             <T>Name</T>

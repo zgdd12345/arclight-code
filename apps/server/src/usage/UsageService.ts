@@ -34,6 +34,7 @@ import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { formatMalformedUsageWarning } from "@t3tools/shared/usageFormat";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as UsageProjects from "./UsageProjects.ts";
 import { BUILT_IN_USAGE_DRIVERS, type BuiltInUsageReadersEnv } from "../provider/builtInDrivers.ts";
 import type { ProviderDriver } from "@t3tools/provider-core/server/driver";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
@@ -180,6 +181,7 @@ export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
   const settingsService = yield* ServerSettings.ServerSettingsService;
+  const usageProjects = yield* UsageProjects.UsageProjects;
   const httpClient = yield* HttpClient.HttpClient;
   const hostEnvironment = yield* HostProcess.Environment;
   const hostPlatform = yield* HostProcess.Platform;
@@ -718,7 +720,8 @@ export const make = Effect.gen(function* () {
           corrected !== undefined &&
           corrected.unresolvedServiceTierTurnId === undefined
         ) {
-          resolvedRecords.set(record, corrected);
+          const { unresolvedServiceTierTurnId: _turnId, ...rest } = record;
+          resolvedRecords.set(record, { ...rest, speed: corrected.speed });
         }
       }
     }
@@ -734,7 +737,8 @@ export const make = Effect.gen(function* () {
           corrected.unresolvedServiceTierTurnId === undefined &&
           identity(record) === identity(corrected)
         ) {
-          resolvedRecords.set(record, corrected);
+          const { unresolvedServiceTierTurnId: _turnId, ...rest } = record;
+          resolvedRecords.set(record, { ...rest, speed: corrected.speed });
         }
       }
     }
@@ -1052,6 +1056,17 @@ export const make = Effect.gen(function* () {
           : [{ ...file, records, malformedRecords }];
       });
     });
+    const recordsInWindow = function* () {
+      for (const files of filesByDir) {
+        for (const file of files) {
+          for (const record of file.records) {
+            if (inWindow(record.timestampMs)) yield record;
+          }
+        }
+      }
+    };
+    const attribution = input.byProject ? yield* usageProjects.resolve(recordsInWindow()) : null;
+
     // Usage two transcripts share counts in the first one, so saved files take the order an exact
     // scan reads them in: walked files in walk order, then the directory's deleted files.
     for (const { provider, dir, walked } of fromMemory ? [] : scannedDirs) {
@@ -1199,7 +1214,7 @@ export const make = Effect.gen(function* () {
             eventOccurrences.set(key, occurrence);
             usageRecord = { ...record, dedupeKey: key + ":" + occurrence };
           }
-          if (aggregator.add(usageRecord, dir)) {
+          if (aggregator.add(usageRecord, dir, attribution?.keyForRecord(record))) {
             counted = true;
             if (record.sessionId.length > 0) sessionIds.add(record.sessionId);
           }
@@ -1279,6 +1294,7 @@ export const make = Effect.gen(function* () {
       scanDurationMs: Math.max(0, finishedAtMs - startedAtMs),
       ...(input.modelFilter === undefined ? {} : { modelFilter: input.modelFilter }),
       accessRequests: yield* accessRequests(settings).pipe(Effect.provideContext(readerContext)),
+      ...(attribution === null ? {} : { projects: attribution.projects }),
     } satisfies UsageSummary;
     return { summary, fromMemory };
   });
@@ -1313,6 +1329,7 @@ export const make = Effect.gen(function* () {
       input.awaitRefresh === true,
       provisional,
       input.modelFilter ?? null,
+      input.byProject ?? false,
     ]);
 
   const readSummary = Effect.fn("UsageService.readSummary")(function* (

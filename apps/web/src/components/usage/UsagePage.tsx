@@ -17,6 +17,7 @@ import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { environmentIdsKey, refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
+import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
@@ -81,6 +82,7 @@ import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageProviderChart } from "./UsageProviderChart";
+import { UsageProjects } from "./UsageProjects";
 import { SpeedPremium, UsageModelDialog } from "./UsageModelDialog";
 import { UsageShareBar } from "./UsageShareBar";
 import {
@@ -176,7 +178,19 @@ function UsageModelDialogHost({
   );
 }
 
-export function UsagePage() {
+export interface UsageSearch {
+  readonly view?: "projects";
+  readonly project?: string;
+  readonly projectRef?: string;
+}
+
+export function UsagePage({
+  search,
+  onSearchChange,
+}: {
+  readonly search: UsageSearch;
+  readonly onSearchChange: (search: UsageSearch) => void;
+}) {
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
@@ -202,7 +216,8 @@ export function UsagePage() {
     ),
   }));
   const metric = preferences.metric;
-  const showingLimits = metric === "limits";
+  const showingProjects = search.view === "projects";
+  const showingLimits = !showingProjects && metric === "limits";
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
   const refreshingRef = useRef(false);
@@ -220,7 +235,7 @@ export function UsagePage() {
     shown,
     isPartial,
     refresh,
-  } = useUsage(window, selectedEnvironmentIds, hiddenProviders);
+  } = useUsage(window, selectedEnvironmentIds, hiddenProviders, showingProjects);
   const merged = shown?.merged ?? answeredUsage;
   const shownWindow = shown?.window ?? window;
   const shownHourly = shownWindow.resolution === "hour";
@@ -261,6 +276,7 @@ export function UsagePage() {
     });
   };
   const selectMetric = (nextMetric: UsageMetric) => {
+    if (showingProjects) onSearchChange({});
     if (nextMetric === "limits") setLimitsNow(Date.now());
     updatePreferences({ metric: nextMetric });
   };
@@ -387,8 +403,25 @@ export function UsagePage() {
         });
   const windowOptionLabel = WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label;
   const metricOptionLabel = METRIC_OPTIONS.find((option) => option.value === metric)?.label;
+  const activeView = showingProjects ? "projects" : metric;
+  const selectView = (value: string | null | undefined) => {
+    if (value === "projects") onSearchChange({ view: "projects" });
+    else if (isUsageMetric(value)) selectMetric(value);
+  };
+  const projects = merged.projects ?? [];
+  const selectedProject =
+    search.project !== undefined || search.projectRef !== undefined
+      ? (projects.find((project) =>
+          search.project !== undefined
+            ? (project.key ?? "unattributed") === search.project
+            : project.refs.some((ref) => scopedProjectKey(ref) === search.projectRef),
+        ) ?? null)
+      : undefined;
+  const olderProjectServers = selectedEnvironments.filter(
+    (environment) => environment.summary !== null && environment.summary.projects === undefined,
+  );
   const topbarContent = (
-    <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 @4xl/usage-header:flex">
+    <div className="grid w-full min-w-0 grid-cols-1 items-center gap-x-3 gap-y-2 py-2 @2xl/usage-header:grid-cols-[minmax(0,1fr)_auto] @4xl/usage-header:flex">
       <WorkspaceBreadcrumb ariaLabel={gt("Usage breadcrumb")} className="min-w-0">
         <WorkspaceBreadcrumbItem>
           <h1>
@@ -446,17 +479,17 @@ export function UsagePage() {
         <ToggleGroup
           aria-label={gt("Usage metric")}
           variant="segmented"
-          value={[metric]}
-          onValueChange={(next) => {
-            const value = next[0];
-            if (isUsageMetric(value)) selectMetric(value);
-          }}
+          value={[activeView]}
+          onValueChange={(next) => selectView(next[0])}
         >
           {METRIC_OPTIONS.map((option) => (
             <Toggle key={option.value} value={option.value} title={shortcutTitle(option)}>
               {m(option.label)}
             </Toggle>
           ))}
+          <Toggle value="projects">
+            <T>By project</T>
+          </Toggle>
         </ToggleGroup>
         <Button
           onClick={refreshWindow}
@@ -493,19 +526,16 @@ export function UsagePage() {
             </SelectPopup>
           </Select>
         )}
-        <Select
-          value={metric}
-          onValueChange={(value) => {
-            if (isUsageMetric(value)) selectMetric(value);
-          }}
-        >
+        <Select value={activeView} onValueChange={selectView}>
           <SelectTrigger
             aria-label={gt("Usage metric")}
             size="compact"
             variant="ghost"
             className="w-auto min-w-0"
           >
-            <SelectValue>{metricOptionLabel && m(metricOptionLabel)}</SelectValue>
+            <SelectValue>
+              {showingProjects ? gt("By project") : metricOptionLabel && m(metricOptionLabel)}
+            </SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {METRIC_OPTIONS.map((option) => (
@@ -513,6 +543,9 @@ export function UsagePage() {
                 {m(option.label)}
               </SelectItem>
             ))}
+            <SelectItem value="projects">
+              <T>By project</T>
+            </SelectItem>
           </SelectPopup>
         </Select>
         <Button
@@ -534,7 +567,9 @@ export function UsagePage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
           {topbarContent}
-          <AppRouteModalClose />
+          <div className="mt-2 shrink-0 self-start @2xl/usage-header:mt-0 @2xl/usage-header:self-center">
+            <AppRouteModalClose />
+          </div>
         </header>
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
@@ -572,6 +607,39 @@ export function UsagePage() {
                   </p>
                 ))}
               </div>
+            ) : showingProjects ? (
+              <div className="space-y-4">
+                {olderProjectServers.length > 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {gt("Update {environments} to see project usage from those environments.", {
+                      environments: olderProjectServers.map(({ label }) => label).join(", "),
+                    })}
+                  </p>
+                ) : null}
+                <UsageProjects
+                  projects={projects}
+                  selected={selectedProject}
+                  onSelect={(project) =>
+                    onSearchChange({
+                      view: "projects",
+                      ...(project === null ? {} : { project: project.key ?? "unattributed" }),
+                    })
+                  }
+                  chartWindow={{
+                    days,
+                    hours,
+                    resolution: shownHourly ? "hour" : "day",
+                    timeZone: shownWindow.timeZone,
+                    referenceTime: shownWindow.untilTime,
+                    hour12,
+                  }}
+                />
+                <UsageCoverageNotice
+                  environments={selectedEnvironments}
+                  duplicateSources={merged.duplicateSources}
+                  contractMismatches={merged.contractMismatches}
+                />
+              </div>
             ) : (
               <UsageOverview
                 merged={merged}
@@ -591,7 +659,7 @@ export function UsagePage() {
           </WorkspacePageContainer>
         </ScrollArea>
       </div>
-      {showingLimits ? null : (
+      {showingLimits || showingProjects ? null : (
         <UsageModelDialogHost
           models={merged.models}
           environments={shown?.environments ?? selectedEnvironments}

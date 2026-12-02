@@ -133,6 +133,7 @@ export function useUsage(
         resolution: input.resolution,
         sinceTime: input.sinceTime,
         untilTime: input.untilTime,
+        byProject: input.byProject,
       }),
     [
       input.sinceDay,
@@ -141,6 +142,7 @@ export function useUsage(
       input.resolution,
       input.sinceTime,
       input.untilTime,
+      input.byProject,
     ],
   );
   const messages = useMessages();
@@ -181,9 +183,14 @@ export function useUsage(
               readEnvironmentScope(environment.environmentId, AuthDiagnosticsReadScope),
           )
           .map(({ environmentId }) => environmentId),
-        input: nextInput ?? (JSON.parse(windowKey) as UsageSummaryInput),
+        input:
+          nextInput === undefined
+            ? (JSON.parse(windowKey) as UsageSummaryInput)
+            : input.byProject
+              ? { ...nextInput, byProject: true }
+              : nextInput,
       }),
-    [selectedEnvironments, windowKey],
+    [selectedEnvironments, windowKey, input.byProject],
   );
 
   const merged = useMemo(() => {
@@ -198,8 +205,8 @@ export function useUsage(
             },
           ],
     );
-    return mergeUsage(answered, USAGE_CONTRACT_VERSION);
-  }, [selectedEnvironments]);
+    return mergeUsage(answered, USAGE_CONTRACT_VERSION, input.byProject);
+  }, [selectedEnvironments, input.byProject]);
 
   const answeredCount = selectedEnvironments.filter(
     (environment) => environment.summary !== null,

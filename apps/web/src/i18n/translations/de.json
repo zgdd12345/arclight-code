@@ -3321,10 +3321,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "auf dem Computer, der diese Seite geöffnet hat"
-      ]
+      "c": [" ", "auf dem Computer, der diese Seite geöffnet hat"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3336,10 +3333,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· wer es ausführt, erhält diesen Zugriff"
-      ]
+      "c": [" ", "· wer es ausführt, erhält diesen Zugriff"]
     }
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
@@ -13311,5 +13305,25 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
+  "2e846e22c8b45dac": "Token-Verbrauch",
+  "0fdc2e47bbace99d": "Verbrauch anzeigen",
+  "398dc7acbc98545d": "Nach Projekt",
+  "e818221ef80fda05": "Aktualisiere {environments}, um den Token-Verbrauch nach Projekt anzuzeigen.",
+  "aad507377c5c848e": "Nach Projekt",
+  "5034d6cc112496ea": "Nicht zugeordneter Verbrauch",
+  "f61ce0873fccec6f": "Modell unbekannt",
+  "51469c033ce7981a": "Tokens nach Projekt",
+  "09a8120745ad08a5": "Kein Projektverbrauch in diesem Zeitraum.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " Tokens"
+  ],
+  "9eda62107551fc6d": "Alle Projekte",
+  "1920c817feddcd6f": "Dieses Projekt ist in den ausgewählten Umgebungen nicht verfügbar.",
+  "3998c67c2898b9c5": "Nach Modell"
 }

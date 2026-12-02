@@ -3320,10 +3320,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "na komputerze, który otworzył tę stronę"
-      ]
+      "c": [" ", "na komputerze, który otworzył tę stronę"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3335,10 +3332,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· dostęp otrzymuje każdy, kto go uruchamia"
-      ]
+      "c": [" ", "· dostęp otrzymuje każdy, kto go uruchamia"]
     }
   ],
   "c54cc9c75db9dc58": "Zatwierdzaj tylko logowanie, które właśnie rozpocząłeś.",
@@ -13318,5 +13312,25 @@
   "27d76249d09eb69f": "Przewodnik przeglądu gotowy",
   "faa3bb26abb39c93": "Przewodnik przeglądu nie powiódł się",
   "b7df38b7d8792d78": "Otwórz przewodnik",
-  "9e91e9a77b664e4e": "Nie udało się rozpocząć przewodnika przeglądu"
+  "9e91e9a77b664e4e": "Nie udało się rozpocząć przewodnika przeglądu",
+  "2e846e22c8b45dac": "Zużycie tokenów",
+  "0fdc2e47bbace99d": "Wyświetl zużycie",
+  "398dc7acbc98545d": "Według projektu",
+  "e818221ef80fda05": "Zaktualizuj {environments}, aby wyświetlić zużycie według projektu w tych środowiskach.",
+  "aad507377c5c848e": "Według projektu",
+  "5034d6cc112496ea": "Zużycie bez przypisanego projektu",
+  "f61ce0873fccec6f": "Model nieokreślony",
+  "51469c033ce7981a": "Tokeny według projektu",
+  "09a8120745ad08a5": "Brak zużycia przypisanego do projektów w tym okresie.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokenów"
+  ],
+  "9eda62107551fc6d": "Wszystkie projekty",
+  "1920c817feddcd6f": "Ten projekt jest niedostępny w wybranych środowiskach.",
+  "3998c67c2898b9c5": "Według modelu"
 }

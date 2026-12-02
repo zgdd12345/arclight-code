@@ -3320,10 +3320,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "on the computer that opened this page"
-      ]
+      "c": [" ", "on the computer that opened this page"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3335,10 +3332,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· whoever runs it gets this access"
-      ]
+      "c": [" ", "· whoever runs it gets this access"]
     }
   ],
   "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
@@ -13318,5 +13312,25 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "2e846e22c8b45dac": "Token usage",
+  "0fdc2e47bbace99d": "View usage",
+  "398dc7acbc98545d": "By project",
+  "e818221ef80fda05": "Update {environments} to see project usage from those environments.",
+  "aad507377c5c848e": "By project",
+  "5034d6cc112496ea": "Unattributed usage",
+  "f61ce0873fccec6f": "Model unspecified",
+  "51469c033ce7981a": "Tokens by project",
+  "09a8120745ad08a5": "No project usage in this period.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "All projects",
+  "1920c817feddcd6f": "This project is unavailable in the selected environments.",
+  "3998c67c2898b9c5": "By model"
 }

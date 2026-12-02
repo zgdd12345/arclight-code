@@ -3320,10 +3320,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "sur l’ordinateur qui a ouvert cette page"
-      ]
+      "c": [" ", "sur l’ordinateur qui a ouvert cette page"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3335,10 +3332,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· quiconque l’exécute obtient cet accès"
-      ]
+      "c": [" ", "· quiconque l’exécute obtient cet accès"]
     }
   ],
   "c54cc9c75db9dc58": "N’approuvez qu’une connexion que vous venez de lancer.",
@@ -13311,5 +13305,25 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "2e846e22c8b45dac": "Utilisation des tokens",
+  "0fdc2e47bbace99d": "Voir l’utilisation",
+  "398dc7acbc98545d": "Par projet",
+  "e818221ef80fda05": "Mettez à jour {environments} pour afficher l’utilisation par projet dans ces environnements.",
+  "aad507377c5c848e": "Par projet",
+  "5034d6cc112496ea": "Utilisation non attribuée",
+  "f61ce0873fccec6f": "Modèle non spécifié",
+  "51469c033ce7981a": "Tokens par projet",
+  "09a8120745ad08a5": "Aucune utilisation par projet sur cette période.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "Tous les projets",
+  "1920c817feddcd6f": "Ce projet est indisponible dans les environnements sélectionnés.",
+  "3998c67c2898b9c5": "Par modèle"
 }

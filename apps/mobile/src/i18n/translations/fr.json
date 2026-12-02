@@ -5875,5 +5875,22 @@
   "ad208e3e32c85029": "Tout masquer",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "2e846e22c8b45dac": "Utilisation des tokens",
+  "398dc7acbc98545d": "Par projet",
+  "e818221ef80fda05": "Mettez à jour {environments} pour afficher l’utilisation par projet dans ces environnements.",
+  "5034d6cc112496ea": "Utilisation non attribuée",
+  "3d2cc45d2299ea6b": "Tokens par projet",
+  "f61ce0873fccec6f": "Modèle non spécifié",
+  "09a8120745ad08a5": "Aucune utilisation par projet sur cette période.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "Tous les projets",
+  "1920c817feddcd6f": "Ce projet est indisponible dans les environnements sélectionnés."
 }
