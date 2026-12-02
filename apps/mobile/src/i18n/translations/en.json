@@ -5709,5 +5709,22 @@
   "99451a5d2d40440f": "Withdrawn by {by}.",
   "3ee30a50b70fffab": "Withdrawn by {by}: {reason}",
   "201490988858b511": "withdrawn by {by}",
-  "46d614fa7b4bf1e5": "Workflow runs"
+  "46d614fa7b4bf1e5": "Workflow runs",
+  "2e846e22c8b45dac": "Token usage",
+  "398dc7acbc98545d": "By project",
+  "e818221ef80fda05": "Update {environments} to see project usage from those environments.",
+  "5034d6cc112496ea": "Unattributed usage",
+  "3d2cc45d2299ea6b": "Tokens by project",
+  "f61ce0873fccec6f": "Model unspecified",
+  "09a8120745ad08a5": "No project usage in this period.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "All projects",
+  "1920c817feddcd6f": "This project is unavailable in the selected environments."
 }

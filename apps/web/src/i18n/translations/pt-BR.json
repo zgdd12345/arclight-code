@@ -13011,5 +13011,25 @@
       "v": "v"
     },
     " mais em Itens vinculados"
-  ]
+  ],
+  "2e846e22c8b45dac": "Uso de tokens",
+  "0fdc2e47bbace99d": "Ver uso",
+  "398dc7acbc98545d": "Por projeto",
+  "e818221ef80fda05": "Atualize {environments} para ver o uso por projeto nesses ambientes.",
+  "aad507377c5c848e": "Por projeto",
+  "5034d6cc112496ea": "Uso sem atribuição",
+  "f61ce0873fccec6f": "Modelo não identificado",
+  "51469c033ce7981a": "Tokens por projeto",
+  "09a8120745ad08a5": "Não há uso por projeto neste período.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "Todos os projetos",
+  "1920c817feddcd6f": "Este projeto está indisponível nos ambientes selecionados.",
+  "3998c67c2898b9c5": "Por modelo"
 }

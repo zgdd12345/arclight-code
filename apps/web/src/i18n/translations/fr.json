@@ -13011,5 +13011,25 @@
       "v": "v"
     },
     " de plus dans Éléments associés"
-  ]
+  ],
+  "2e846e22c8b45dac": "Utilisation des tokens",
+  "0fdc2e47bbace99d": "Voir l’utilisation",
+  "398dc7acbc98545d": "Par projet",
+  "e818221ef80fda05": "Mettez à jour {environments} pour afficher l’utilisation par projet dans ces environnements.",
+  "aad507377c5c848e": "Par projet",
+  "5034d6cc112496ea": "Utilisation non attribuée",
+  "f61ce0873fccec6f": "Modèle non spécifié",
+  "51469c033ce7981a": "Tokens par projet",
+  "09a8120745ad08a5": "Aucune utilisation par projet sur cette période.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "9eda62107551fc6d": "Tous les projets",
+  "1920c817feddcd6f": "Ce projet est indisponible dans les environnements sélectionnés.",
+  "3998c67c2898b9c5": "Par modèle"
 }

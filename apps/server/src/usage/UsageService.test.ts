@@ -42,8 +42,11 @@ import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } fr
 
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as CodexUsageHistory from "./CodexUsageHistory.ts";
+import * as UsageProjects from "./UsageProjects.ts";
 import * as CursorAccountReader from "@t3tools/provider-cursor/server/CursorAccountReader";
 import * as CursorUsageAccounts from "@t3tools/provider-cursor/server/CursorUsageAccounts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -202,6 +205,7 @@ const layerService = (input: {
     Layer.provideMerge(MuseUsageHome.layer),
     Layer.provideMerge(ProviderHostLive.layer),
     Layer.provideMerge(CodexUsageHistory.layer.pipe(Layer.provideMerge(Sqlite.layerMemory))),
+    Layer.provideMerge(Layer.mock(UsageProjects.UsageProjects)({})),
     Layer.provideMerge(Layer.mock(BackgroundPolicy.BackgroundPolicy)({})),
     Layer.provideMerge(
       Layer.mock(ServerSecretStore.ServerSecretStore)({
@@ -526,6 +530,126 @@ describe("Codex usage history", () => {
 });
 
 describe("UsageService", () => {
+  it.effect(
+    "keeps model totals and project attribution after the source transcripts are deleted",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse("2026-08-02T12:00:00Z"));
+        const { home, settings, transcript } = yield* setup;
+        const project = NodePath.join(home, "project");
+        const checkout = NodePath.join(home, "checkout");
+        const other = NodePath.join(home, "other");
+        const remote = "example.com/team/app";
+        const sessionPath = NodePath.join(home, "codex", "sessions", "session.jsonl");
+        const timestamp = "2026-08-01T10:00:00Z";
+        const rows = (entries: readonly unknown[]) =>
+          entries.map((entry) => encodeUnknownJsonString(entry)).join("\n") + "\n";
+        yield* Effect.promise(async () => {
+          await NodeFSP.mkdir(NodePath.dirname(sessionPath), { recursive: true });
+          await NodeFSP.writeFile(
+            sessionPath,
+            rows([
+              {
+                type: "session_meta",
+                payload: {
+                  id: "codex-session",
+                  cwd: other,
+                  git: { repository_url: "git@example.com:team/app.git" },
+                },
+              },
+              ...["gpt-6-astra", "gpt-5.4"].flatMap((model, index) => [
+                { type: "turn_context", payload: { model } },
+                {
+                  type: "token_usage_record",
+                  timestamp,
+                  payload: {
+                    response_id: `response-${index}`,
+                    usage: { input_tokens: 100, output_tokens: 50 },
+                  },
+                },
+              ]),
+            ]),
+          );
+          await NodeFSP.writeFile(
+            transcript,
+            rows([
+              { type: "user", cwd: checkout },
+              {
+                type: "assistant",
+                cwd: other,
+                timestamp,
+                sessionId: "claude-session",
+                requestId: "request",
+                message: {
+                  id: "message",
+                  model: "claude-sonnet-4-6",
+                  usage: { input_tokens: 70, output_tokens: 30 },
+                },
+              },
+            ]),
+          );
+        });
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
+          VALUES ('project', 'Project', ${project}, '[]', ${timestamp}, ${timestamp}),
+                 ('other', 'Other', ${other}, '[]', ${timestamp}, ${timestamp})`;
+          yield* sql`INSERT INTO orchestration_v2_projection_threads
+          (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, payload_json)
+          VALUES ('thread', 'project', 'Thread', 'codex', 'full-access', 'default', ${timestamp}, ${timestamp},
+                  ${encodeUnknownJsonString({ worktreePath: checkout })})`;
+          yield* sql`INSERT INTO orchestration_v2_projection_provider_threads
+          (provider_thread_id, thread_id, provider, driver, status, updated_at, payload_json)
+          VALUES ('provider-thread', 'thread', 'codex', 'codex', 'idle', ${timestamp},
+                  '{"nativeThreadRef":{"nativeId":"codex-session"}}')`;
+          const service = yield* UsageService.make.pipe(Effect.provide(UsageProjects.layer));
+          const input = { ...WINDOW, byProject: true } as const;
+          const initial = yield* service.readSummary(input);
+          const key = `repository:${remote}`;
+          assert.deepStrictEqual(
+            initial.buckets.map(({ projectKey, model, totals }) => [
+              projectKey,
+              model,
+              totals.uncachedInputTokens + totals.outputTokens,
+            ]),
+            [
+              [key, "claude-sonnet-4-6", 100],
+              [key, "gpt-5.4", 150],
+              [key, "gpt-6-astra", 150],
+            ],
+          );
+          assert.strictEqual(
+            initial.projects?.find(({ projectId }) => projectId === "project")?.key,
+            key,
+          );
+          assert.notProperty(yield* service.readSummary(WINDOW), "projects");
+
+          yield* service.awaitPersisted;
+          yield* Effect.promise(async () => {
+            await NodeFSP.rm(sessionPath);
+            await NodeFSP.rm(transcript);
+          });
+          const restarted = yield* UsageService.make.pipe(Effect.provide(UsageProjects.layer));
+          assert.deepStrictEqual((yield* restarted.readSummary(input)).buckets, initial.buckets);
+        }).pipe(
+          Effect.provide(
+            layerService({ prefix: "project-usage", home, settings }).pipe(
+              Layer.provideMerge(
+                Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
+                  getEnvironmentId: Effect.succeed(EnvironmentId.make("project-usage-env")),
+                }),
+              ),
+              Layer.provideMerge(
+                Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+                  resolve: () => Effect.succeed(null),
+                }),
+              ),
+            ),
+          ),
+        );
+      }).pipe(Effect.scoped),
+  );
+
   it.effect("keeps pricing metadata paired with the rates used during a concurrent refresh", () =>
     Effect.gen(function* () {
       const { home, settings } = yield* setup;
@@ -3580,7 +3704,7 @@ describe("UsageService", () => {
             60 + 20 * (version === 4 ? 1 : 2),
           );
           yield* upgraded.awaitPersisted;
-          assert.strictEqual(SCAN_CACHE_FILE_NAME, "usage-scan-cache-v17.json");
+          assert.strictEqual(SCAN_CACHE_FILE_NAME, "usage-scan-cache-v18.json");
           assert.deepStrictEqual(
             (yield* Effect.promise(() => NodeFSP.readdir(stateDir)))
               .filter((name) => name.startsWith("usage-scan-cache"))

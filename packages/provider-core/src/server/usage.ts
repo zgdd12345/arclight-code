@@ -7,9 +7,15 @@ import type {
   UsageTokenTotals,
 } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
-import type * as Schema from "effect/Schema";
+import * as Schema from "effect/Schema";
 
 export type UsageSpeed = "standard" | "fast" | "ultrafast";
+
+export const UsageSessionWorkspace = Schema.Struct({
+  cwd: Schema.optionalKey(Schema.NonEmptyString),
+  repositoryKey: Schema.optionalKey(Schema.NonEmptyString),
+});
+export type UsageSessionWorkspace = typeof UsageSessionWorkspace.Type;
 
 export interface UsageRecord {
   readonly provider: UsageProviderKind;
@@ -17,6 +23,7 @@ export interface UsageRecord {
   readonly model: string;
   readonly rateModel?: string;
   readonly sessionId: string;
+  readonly workspace?: UsageSessionWorkspace;
   readonly totals: UsageTokenTotals;
   /** The part of `totals.cacheCreationTokens` written with a 1-hour TTL. */
   readonly cacheCreation1hTokens?: number;

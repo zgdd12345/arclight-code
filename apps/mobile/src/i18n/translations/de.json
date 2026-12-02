@@ -5707,5 +5707,22 @@
   "99451a5d2d40440f": "Zurückgezogen von {by}.",
   "3ee30a50b70fffab": "Zurückgezogen von {by}: {reason}",
   "201490988858b511": "zurückgezogen von {by}",
-  "46d614fa7b4bf1e5": "Workflow-Ausführungen"
+  "46d614fa7b4bf1e5": "Workflow-Ausführungen",
+  "2e846e22c8b45dac": "Token-Verbrauch",
+  "398dc7acbc98545d": "Nach Projekt",
+  "e818221ef80fda05": "Aktualisiere {environments}, um den Token-Verbrauch nach Projekt anzuzeigen.",
+  "5034d6cc112496ea": "Nicht zugeordneter Verbrauch",
+  "3d2cc45d2299ea6b": "Tokens nach Projekt",
+  "f61ce0873fccec6f": "Modell unbekannt",
+  "09a8120745ad08a5": "Kein Projektverbrauch in diesem Zeitraum.",
+  "50b537e296793e93": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " Tokens"
+  ],
+  "9eda62107551fc6d": "Alle Projekte",
+  "1920c817feddcd6f": "Dieses Projekt ist in den ausgewählten Umgebungen nicht verfügbar."
 }

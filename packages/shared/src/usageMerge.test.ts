@@ -2,6 +2,7 @@ import {
   USAGE_CONTRACT_VERSION,
   USAGE_MERGE_COMPATIBLE_SINCE,
   type EnvironmentId,
+  ProjectId,
   type UsageBucket,
   type UsageDay,
   type UsageProviderKind,
@@ -10,7 +11,12 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { isModelCostUnknown, mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
+import {
+  isModelCostUnknown,
+  mergeUsage,
+  summarizeProjectUsage,
+  type EnvironmentUsage,
+} from "./usageMerge.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -82,6 +88,48 @@ function environment(id: string, usageSummary: UsageSummary): EnvironmentUsage {
 }
 
 describe("mergeUsage", () => {
+  it("ranks projects after source deduplication and sums a repository across distinct environments", () => {
+    const repository = { key: "repository:example.test/team/app", title: "App" };
+    const laptop = { provider: "claude" as const, hostId: "laptop", homePath: "/laptop/claude" };
+    const server = { provider: "claude" as const, hostId: "server", homePath: "/server/claude" };
+    const merged = mergeUsage(
+      [
+        environment("laptop", {
+          ...summary([bucket({ projectKey: repository.key })], [laptop]),
+          projects: [{ ...repository, projectId: ProjectId.make("local") }],
+        }),
+        environment("other-host", {
+          ...summary(
+            [bucket({ projectKey: repository.key, model: "claude-sonnet-4-6" }), bucket()],
+            [server],
+          ),
+          projects: [{ ...repository, title: "App clone", projectId: ProjectId.make("remote") }],
+        }),
+        environment("read-same-disk-again", {
+          ...summary([bucket()], [laptop]),
+          projects: [],
+        }),
+        environment("older-server", summary([bucket()], [{ ...server, hostId: "old" }])),
+      ],
+      USAGE_CONTRACT_VERSION,
+      true,
+    );
+
+    expect(merged.projects?.map(({ key, totalTokens }) => [key, totalTokens])).toEqual([
+      [repository.key, 2320],
+      [null, 1160],
+    ]);
+    const [project] = merged.projects!;
+    expect(project?.refs.map(({ projectId }) => projectId)).toEqual(["local", "remote"]);
+    const details = summarizeProjectUsage(project!);
+    expect(details.models.map(({ model, totalTokens }) => [model, totalTokens])).toEqual([
+      ["claude-fable-5", 1160],
+      ["claude-sonnet-4-6", 1160],
+    ]);
+    expect(details.daily[0]?.totalTokens).toBe(2320);
+    expect(merged.totalTokens).toBe(3480);
+  });
+
   it("counts a Cursor account once across servers while retaining each server's other providers", () => {
     const account = {
       provider: "cursor" as const,
