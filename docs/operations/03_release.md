@@ -2,6 +2,22 @@
 
 Unified release workflow: `.github/workflows/release.yml`. It runs only in `zgdd12345/arclight-code` with the repository variable `ARCLIGHT_RELEASE_ENABLED=true`, and publishes to npm only with `ARCLIGHT_NPM_PUBLISH=true`. Beta is a product label, not a release channel—channels remain `stable` and `nightly` (plus `preview` for maintainer test builds).
 
+## Arclight desktop prereleases
+
+Push an `arclight-desktop-X.Y.Z-internal.N` tag on a commit containing the
+[desktop installer workflow](../../.github/workflows/arclight-desktop.yml). For example, to ship
+the checked-out commit as `0.1.13-internal.2`, run:
+
+```sh
+git tag arclight-desktop-0.1.13-internal.2
+git push origin refs/tags/arclight-desktop-0.1.13-internal.2
+```
+
+GitHub Actions builds the tagged revision on GitHub-hosted runners and publishes macOS (Apple
+Silicon and Intel), Windows x64, and Linux x64 installers with `SHA256SUMS` in one prerelease.
+The installer checks must pass before the release becomes visible. The prerelease is for manual
+installation. Desktop auto-updates use the separate update feeds described below.
+
 ## Channels and triggers
 
 - **Stable (`channel=stable` on `main`, or pushing a `vX.Y.Z` tag):** Manual dispatch promotes the **latest published nightly commit** (not `main` HEAD) using its base version unless overridden. Pushing a `vX.Y.Z` tag ships that exact commit. Finalization commits version bumps to `main` using `RELEASE_APP_ID` / `RELEASE_APP_PRIVATE_KEY`.

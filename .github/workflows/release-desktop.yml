@@ -57,6 +57,9 @@ on:
       resource_key:
         required: true
         type: string
+      xcode_developer_dir:
+        type: string
+        default: ""
       # Whether the job also builds the self-contained CLI archive for its own
       # platform/arch, on this runner, and smoke-tests it here. Every archive
       # is built on hardware of its own architecture.
@@ -289,6 +292,15 @@ jobs:
             mkdir -p "$client/.vite"
             mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
           fi
+
+      - name: Select Xcode
+        if: inputs.xcode_developer_dir != ''
+        shell: bash
+        env:
+          DEVELOPER_DIR: ${{ inputs.xcode_developer_dir }}
+        run: |
+          xcodebuild -version
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
 
       - name: Install cargo-xwin
         if: inputs.platform == 'win' && steps.resource_monitor_cache.outputs.cache-hit != 'true'
