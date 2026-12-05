@@ -22,7 +22,7 @@ jobs:
       SOURCE_SHA: a1bd62de76bc0d59ecd04d7bc9714749e806a7ef
       RELEASE_TAG: arclight-macos-0.1.13-internal.1
     steps:
-      - name: Verify the macOS build
+      - name: Verify the build and release tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -33,6 +33,7 @@ jobs:
               .repository.full_name == $repo and .head_repository.full_name == $repo and
               .path == ".github/workflows/arclight-macos-installers.yml"
             '
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')" = "$SOURCE_SHA"
 
       - name: Download both DMGs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -43,51 +44,59 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Publish the verified DMGs
+      - name: Prepare the release
+        id: prepare
         working-directory: release-assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          dmgs=(Arclight-Code-0.1.13-internal.1-{arm64,x64}.dmg)
-          for dmg in "${dmgs[@]}"; do
-            test -s "$dmg"
-          done
-          sha256sum "${dmgs[@]}" > SHA256SUMS
+          sha256sum Arclight-Code-0.1.13-internal.1-{arm64,x64}.dmg > SHA256SUMS
+          published_id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg tag "$RELEASE_TAG" '.[] | select(.tag_name == $tag and (.draft | not)) | .id')
+          printf 'published_id=%s\n' "$published_id" >> "$GITHUB_OUTPUT"
 
-          find_release() {
-            gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
-              jq -c --arg tag "$RELEASE_TAG" '.[] | select(.tag_name == $tag)'
-          }
+      - name: Upload the draft release
+        id: upload
+        if: steps.prepare.outputs.published_id == ''
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ env.SOURCE_SHA }}
+          name: Arclight Code 0.1.13-internal.1 macOS
+          body: |
+            Installers for Apple Silicon (arm64) and Intel (x64). Both builds passed an app launch check on their corresponding macOS runners.
 
-          release=$(find_release)
-          if [[ -z "$release" ]]; then
-            gh release create "$RELEASE_TAG" --target "$SOURCE_SHA" \
-              --draft --prerelease --latest=false \
-              --title "Arclight Code 0.1.13-internal.1 macOS" --notes-file - <<'NOTES'
-          Installers for Apple Silicon (arm64) and Intel (x64). Both builds passed an app launch check on their corresponding macOS runners.
+            These builds lack Developer ID signing and Apple notarization. SHA256SUMS contains the installer checksums.
+          draft: true
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/Arclight-Code-0.1.13-internal.1-arm64.dmg
+            release-assets/Arclight-Code-0.1.13-internal.1-x64.dmg
+            release-assets/SHA256SUMS
 
-          These builds lack Developer ID signing and Apple notarization. SHA256SUMS contains the installer checksums.
-          NOTES
-            release=$(find_release)
-          fi
-          jq -e --arg sha "$SOURCE_SHA" '.target_commitish == $sha and .prerelease' <<< "$release"
-
-          # Keep a draft until GitHub has verified all three uploaded files.
-          assets=("${dmgs[@]}" SHA256SUMS)
-          if jq -e '.draft' <<< "$release" >/dev/null; then
-            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
-            release=$(find_release)
-          fi
-
-          for asset in "${assets[@]}"; do
+      - name: Verify and publish the release
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.prepare.outputs.published_id || steps.upload.outputs.id }}
+        run: |
+          set -euo pipefail
+          release=$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")
+          jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and .prerelease' <<< "$release"
+          for asset in Arclight-Code-0.1.13-internal.1-{arm64,x64}.dmg SHA256SUMS; do
             checksum=$(sha256sum "$asset")
-            jq -e --arg name "$asset" --arg digest "sha256:${checksum%% *}" '
+            if ! jq -e --arg name "$asset" --arg digest "sha256:${checksum%% *}" '
               any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)
-            ' <<< "$release"
+            ' <<< "$release"; then
+              printf '::error::GitHub did not report the expected checksum for %s\n' "$asset"
+              exit 1
+            fi
           done
 
           if jq -e '.draft' <<< "$release" >/dev/null; then
-            gh release edit "$RELEASE_TAG" --draft=false --latest=false
+            gh api --method PATCH "repos/$GH_REPO/releases/$RELEASE_ID" \
+              -F draft=false -f make_latest=false --jq '.html_url'
           fi
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')" = "$SOURCE_SHA"
