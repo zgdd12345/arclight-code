@@ -52,7 +52,22 @@ jobs:
       - name: Install Rust target
         run: rustup target add "$ARCLIGHT_RUST_TARGET"
       - name: Build DMG
-        run: vp run dist:desktop:artifact --platform mac --target dmg --arch "$ARCLIGHT_DESKTOP_ARCH"
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/arclight-dmg-build.log"
+          if vp run dist:desktop:artifact --platform mac --target dmg --arch "$ARCLIGHT_DESKTOP_ARCH" --verbose >"$log" 2>&1; then
+            tail -n 15 "$log"
+          else
+            tail -n 80 "$log"
+            detail="$(awk '/ERROR|error:|Error:|failed|Failure/ { print }' "$log" | tail -n 12)"
+            detail="$(printf '%s' "$detail" | sed -E 's#(https?://[^[:space:]?]+)\?[^[:space:]]*#\1#g')"
+            detail="${detail//%/%25}"
+            detail="${detail//$'\r'/%0D}"
+            detail="${detail//$'\n'/%0A}"
+            printf '::error title=DMG build failed::%s\n' "$detail"
+            exit 1
+          fi
       - name: Check the app launches from the DMG
         shell: bash
         run: |
