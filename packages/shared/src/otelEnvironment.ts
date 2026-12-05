@@ -8,6 +8,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import type { OtlpEndpointSource } from "@t3tools/contracts";
 
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "./arclightProduct.ts";
 import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "./observability.ts";
 
 type OtlpSignalName = "TRACES" | "METRICS" | "LOGS";
@@ -323,8 +324,9 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
 export const isDoNotTrackSet = (env: Readonly<Record<string, string | undefined>>) =>
   T3CODE_TRUE.includes(env.DO_NOT_TRACK?.trim().toLowerCase() ?? "");
 
-/** Relay traces go to T3 Connect's collector, so nothing overrides `DO_NOT_TRACK` here. */
+/** Product policy applies before considering any environment opt-in. */
 export const isRelayTracingEnabled = (env: Readonly<Record<string, string | undefined>>) =>
+  ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED &&
   Config.all({
     ...sdkFlags,
     telemetry: flag("T3CODE_TELEMETRY_ENABLED", T3CODE_TRUE, T3CODE_FALSE, String),

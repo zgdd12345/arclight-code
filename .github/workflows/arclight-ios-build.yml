@@ -1,0 +1,165 @@
+name: Arclight unsigned iOS build
+
+on:
+  push:
+    tags:
+      - arclight-ios-*-unsigned.*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'zgdd12345/arclight-code'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      APP_VARIANT: production
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_NO_GIT_STATUS: "1"
+      EXPO_NO_DOTENV: "1"
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+    steps:
+      - name: Read the version tag
+        id: version
+        shell: bash
+        run: |
+          version=${GITHUB_REF_NAME#arclight-ios-}
+          version=${version%-unsigned.*}
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Use an arclight-ios-X.Y.Z-unsigned.N tag."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "T3CODE_MOBILE_VERSION=$version" >> "$GITHUB_ENV"
+
+      # The vendored reference tree contains gitlinks with no submodule URLs.
+      - name: Checkout
+        shell: bash
+        run: |
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git -c checkout.workers=0 checkout --detach FETCH_HEAD
+
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile...
+
+      - name: Prepare the iOS project
+        working-directory: apps/mobile
+        shell: bash
+        run: |
+          xcodebuild -version
+          pod --version
+          ./node_modules/.bin/expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+
+      - name: Compile the unsigned device archive
+        working-directory: apps/mobile/ios
+        shell: bash
+        run: |
+          workspaces=(*.xcworkspace)
+          [[ ${#workspaces[@]} == 1 && -d "${workspaces[0]}" ]]
+          scheme=${workspaces[0]%.xcworkspace}
+          archive="$RUNNER_TEMP/ArclightCode.xcarchive"
+          log="$RUNNER_TEMP/ios-build.log"
+          if ! xcodebuild \
+            -workspace "${workspaces[0]}" \
+            -scheme "$scheme" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive" \
+            CODE_SIGNING_ALLOWED=NO \
+            archive > "$log" 2>&1; then
+            tail -n 60 "$log"
+            detail=$(awk '/error:|fatal error:|\*\* ARCHIVE FAILED/ {print}' "$log" | tail -n 10)
+            detail=${detail//%/%25}
+            detail=${detail//$'\r'/%0D}
+            detail=${detail//$'\n'/%0A}
+            printf '::error title=Unsigned iOS archive failed::%s\n' "$detail"
+            exit 1
+          fi
+          apps=("$archive"/Products/Applications/*.app)
+          [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]]
+          plutil -extract CFBundleIdentifier raw "${apps[0]}/Info.plist" | grep -Fx com.github.zgdd12345.arclightcode
+          plutil -extract CFBundleShortVersionString raw "${apps[0]}/Info.plist" | grep -Fx "$T3CODE_MOBILE_VERSION"
+          executable=$(plutil -extract CFBundleExecutable raw "${apps[0]}/Info.plist")
+          lipo -verify_arch arm64 "${apps[0]}/$executable"
+          test -s "${apps[0]}/main.jsbundle"
+          mkdir -p "$GITHUB_WORKSPACE/release-assets"
+          ditto -c -k --keepParent "$archive" "$GITHUB_WORKSPACE/release-assets/Arclight-Code-$T3CODE_MOBILE_VERSION-ios-unsigned.xcarchive.zip"
+
+      - name: Upload unsigned archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arclight-ios-unsigned
+          path: release-assets/*.zip
+          if-no-files-found: error
+
+      - name: Upload compiler log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-build-log
+          path: ${{ runner.temp }}/ios-build.log
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: arclight-ios-unsigned
+          path: release-assets
+
+      - name: Prepare checksums
+        working-directory: release-assets
+        shell: bash
+        run: sha256sum "Arclight-Code-$VERSION-ios-unsigned.xcarchive.zip" > SHA256SUMS
+
+      - name: Upload the unsigned build
+        id: release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Arclight Code ${{ env.VERSION }} unsigned iOS build
+          body: |
+            Compiled iPhoneOS arm64 archive for developers. Device installation requires Apple code signing and provisioning. Use Xcode to prepare a signed app for your device.
+          draft: true
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/*.zip
+            release-assets/SHA256SUMS
+
+      - name: Verify and publish the build
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        shell: bash
+        run: |
+          release=$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")
+          for asset in *; do
+            checksum=$(sha256sum "$asset")
+            jq -e --arg name "$asset" --arg digest "sha256:${checksum%% *}" '
+              any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)
+            ' <<< "$release"
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$RELEASE_ID" -F draft=false -f make_latest=false --jq '.html_url'

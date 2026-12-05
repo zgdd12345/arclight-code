@@ -1,6 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
-import { isRelayTracingEnabled } from "../../packages/shared/src/otelEnvironment.ts";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "../../packages/shared/src/arclightProduct.ts";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
@@ -19,14 +19,6 @@ const runtimeVersionPolicy =
 
 const personalTeamBundleIdentifier = repoEnv.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
-
-const telemetryEnabled = isRelayTracingEnabled(repoEnv);
-const relayUrl = repoEnv.T3CODE_RELAY_URL?.trim();
-// Observe can dispatch before JavaScript starts. A reserved `.invalid` URL prevents fallback to Expo.
-const observeEndpointUrl =
-  telemetryEnabled && relayUrl
-    ? new URL("/v1/mobile/observe", relayUrl).toString()
-    : "https://observe.invalid";
 
 const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 const androidAdaptiveForeground = "./assets/android-icon-foreground.png";
@@ -125,10 +117,11 @@ const projectId = repoEnv.ARCLIGHT_EXPO_PROJECT_ID?.trim() || undefined;
 const expoOwner = repoEnv.ARCLIGHT_EXPO_OWNER?.trim() || undefined;
 const appleTeamId = repoEnv.ARCLIGHT_APPLE_TEAM_ID?.trim() || undefined;
 const updatesEnabled = repoEnv.T3CODE_MOBILE_UPDATES_ENABLED === "1";
-if (projectId !== undefined && (
-  !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(projectId) ||
-  projectId.toLowerCase() === "d763fcb8-d37c-41ea-a773-b54a0ab4a454"
-)) {
+if (
+  projectId !== undefined &&
+  (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(projectId) ||
+    projectId.toLowerCase() === "d763fcb8-d37c-41ea-a773-b54a0ab4a454")
+) {
   throw new Error("Set ARCLIGHT_EXPO_PROJECT_ID to an Arclight-owned Expo project.");
 }
 if (updatesEnabled && !projectId) {
@@ -335,14 +328,16 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: true,
     // expo-sensors declares this for its pedometer, which the app does not use.
     blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],
-    intentFilters: HOSTED_APP_HOST ? [
-      {
-        action: "VIEW",
-        autoVerify: true,
-        data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],
-        category: ["BROWSABLE", "DEFAULT"],
-      },
-    ] : [],
+    intentFilters: HOSTED_APP_HOST
+      ? [
+          {
+            action: "VIEW",
+            autoVerify: true,
+            data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],
+            category: ["BROWSABLE", "DEFAULT"],
+          },
+        ]
+      : [],
   },
   web: {
     favicon: variant.assets.appIcon,
@@ -521,16 +516,12 @@ const config: ExpoConfig = {
     EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID: repoEnv.EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID,
     EXPO_PUBLIC_CLERK_GOOGLE_IOS_URL_SCHEME: repoEnv.EXPO_PUBLIC_CLERK_GOOGLE_IOS_URL_SCHEME,
     observability: {
-      enabled: telemetryEnabled,
-      ...(telemetryEnabled && {
-        tracesUrl: repoEnv.EXPO_PUBLIC_OTLP_TRACES_URL,
-        tracesDataset: repoEnv.EXPO_PUBLIC_OTLP_TRACES_DATASET,
-        tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN,
-      }),
+      enabled: ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED,
     },
     eas: {
       ...(projectId && { projectId }),
-      observe: { endpointUrl: observeEndpointUrl },
+      // Older native clients can read this manifest before running the JavaScript bundle.
+      observe: { endpointUrl: "https://observe.invalid" },
     },
   },
   ...(expoOwner && { owner: expoOwner }),

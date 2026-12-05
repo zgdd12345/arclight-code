@@ -16,9 +16,8 @@
 
 Expo's SDKs and CLI contact Expo unless told otherwise, and none of them read `DO_NOT_TRACK`.
 
-- **Expo Observe** collects from launch and can dispatch before JavaScript starts. With no endpoint it
-  falls back to Expo's collector, so builds without telemetry set a reserved `.invalid` URL. Leaving the
-  field empty turns reporting on.
+- **Expo Observe** can dispatch before JavaScript starts. Arclight excludes it from native
+  autolinking on Android and iOS and uses a reserved endpoint in the manifest for older clients.
 - **Expo Updates** sends a persistent client ID and the last fatal error text on each check, and a binary
   with a matching native fingerprint runs whatever JavaScript the project publishes. Updates stay off
   unless a build sets `T3CODE_MOBILE_UPDATES_ENABLED=1` and its own `ARCLIGHT_EXPO_PROJECT_ID`; config
