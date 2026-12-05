@@ -34,9 +34,18 @@ jobs:
       T3CODE_DESKTOP_VERSION: ${{ inputs.version || '0.1.13-internal.1' }}
       T3CODE_DESKTOP_UPDATE_REPOSITORY: zgdd12345/arclight-code
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
+      # The vendored .repos tree contains gitlinks without submodule URLs.
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git -c checkout.workers=0 checkout --detach FETCH_HEAD
       - uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@t3tools/desktop... --filter=@zgdd12345/arclight-code... --filter=@t3tools/web... --filter=@t3tools/scripts...
