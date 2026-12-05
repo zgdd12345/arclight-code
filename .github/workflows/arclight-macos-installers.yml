@@ -1,0 +1,67 @@
+name: Build Arclight macOS installers
+
+on:
+  push:
+    branches: [arclight/macos-installers]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Arclight build version
+        type: string
+        default: 0.1.13-internal.1
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            rust-target: aarch64-apple-darwin
+          - arch: x64
+            runner: macos-15-intel
+            rust-target: x86_64-apple-darwin
+    env:
+      ARCLIGHT_DESKTOP_ARCH: ${{ matrix.arch }}
+      ARCLIGHT_RUST_TARGET: ${{ matrix.rust-target }}
+      T3CODE_DESKTOP_VERSION: ${{ inputs.version || '0.1.13-internal.1' }}
+      T3CODE_DESKTOP_UPDATE_REPOSITORY: zgdd12345/arclight-code
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/desktop... --filter=@zgdd12345/arclight-code... --filter=@t3tools/web... --filter=@t3tools/scripts...
+      - name: Install Rust target
+        run: rustup target add "$ARCLIGHT_RUST_TARGET"
+      - name: Build DMG
+        run: vp run dist:desktop:artifact --platform mac --target dmg --arch "$ARCLIGHT_DESKTOP_ARCH"
+      - name: Check the app launches from the DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          images=(release/*.dmg)
+          [[ ${#images[@]} == 1 ]]
+          mount_dir="$(mktemp -d "$RUNNER_TEMP/arclight-dmg.XXXXXXXX")"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount_dir" "${images[0]}"
+          trap 'hdiutil detach "$mount_dir" -force >/dev/null || true' EXIT
+          apps=("$mount_dir"/*.app)
+          [[ ${#apps[@]} == 1 ]]
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Contents/Info.plist")
+          node scripts/smoke-desktop-app.ts --executable "${apps[0]}/Contents/MacOS/$executable" \
+            --artifacts-dir "$RUNNER_TEMP/desktop-launch-check"
+      - name: Upload DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arclight-macos-${{ matrix.arch }}
+          path: release/*.dmg
+          if-no-files-found: error
