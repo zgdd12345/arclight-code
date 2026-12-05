@@ -127,39 +127,48 @@ jobs:
           name: arclight-ios-unsigned
           path: release-assets
 
-      - name: Prepare checksums
-        working-directory: release-assets
-        shell: bash
-        run: sha256sum "Arclight-Code-$VERSION-ios-unsigned.xcarchive.zip" > SHA256SUMS
-
-      - name: Upload the unsigned build
-        id: release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: Arclight Code ${{ env.VERSION }} unsigned iOS build
-          body: |
-            Compiled iPhoneOS arm64 archive for developers. Device installation requires Apple code signing and provisioning. Use Xcode to prepare a signed app for your device.
-          draft: true
-          prerelease: true
-          make_latest: false
-          fail_on_unmatched_files: true
-          files: |
-            release-assets/*.zip
-            release-assets/SHA256SUMS
-
-      - name: Verify and publish the build
+      - name: Publish the verified archive
         working-directory: release-assets
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_ID: ${{ steps.release.outputs.id }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
         shell: bash
         run: |
-          release=$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")
-          for asset in *; do
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq '.sha')" = "$SOURCE_SHA"
+          archive="Arclight-Code-$VERSION-ios-unsigned.xcarchive.zip"
+          sha256sum "$archive" > SHA256SUMS
+          release=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -sc --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)][0] // empty')
+          if [[ -z "$release" ]]; then
+            release=$(gh api --method POST "repos/$GH_REPO/releases" \
+              -f tag_name="$RELEASE_TAG" -f target_commitish="$SOURCE_SHA" \
+              -f name="Arclight Code $VERSION unsigned iOS build" \
+              -f body="Compiled iPhoneOS arm64 archive. Device installation requires Apple code signing and provisioning." \
+              -F draft=true -F prerelease=true -f make_latest=false)
+          fi
+          id=$(jq -er '.id' <<< "$release")
+          jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and .prerelease' <<< "$release"
+          for asset in "$archive" SHA256SUMS; do
             checksum=$(sha256sum "$asset")
-            jq -e --arg name "$asset" --arg digest "sha256:${checksum%% *}" '
+            digest="sha256:${checksum%% *}"
+            if jq -e --arg name "$asset" --arg digest "$digest" '
               any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)
-            ' <<< "$release"
+            ' <<< "$release" >/dev/null; then
+              continue
+            fi
+            jq -e '.draft' <<< "$release"
+            existing_id=$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .id' <<< "$release")
+            if [[ -n "$existing_id" ]]; then
+              gh api --method DELETE "repos/$GH_REPO/releases/assets/$existing_id"
+            fi
+            uploaded=$(gh api --method POST \
+              "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$asset" \
+              -H 'Content-Type: application/octet-stream' --input "$asset")
+            jq -e --arg digest "$digest" '.state == "uploaded" and .digest == $digest' <<< "$uploaded"
           done
-          gh api --method PATCH "repos/$GH_REPO/releases/$RELEASE_ID" -F draft=false -f make_latest=false --jq '.html_url'
+          if jq -e '.draft' <<< "$release" >/dev/null; then
+            gh api --method PATCH "repos/$GH_REPO/releases/$id" \
+              -F draft=false -f make_latest=false --jq '.html_url'
+          fi
