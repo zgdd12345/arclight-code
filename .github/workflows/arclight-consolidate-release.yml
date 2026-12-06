@@ -1,0 +1,95 @@
+name: Consolidate the current Arclight release
+
+on:
+  push:
+    branches: [arclight/consolidate-release]
+
+concurrency:
+  group: arclight-desktop-0.1.13-internal.2
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  consolidate:
+    if: github.repository == 'zgdd12345/arclight-code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: arclight-desktop-0.1.13-internal.2
+      RELEASE_ID: "470406197"
+      IOS_TAG: arclight-ios-2.4.0-unsigned.1
+      IOS_ARCHIVE: Arclight-Code-2.4.0-ios-unsigned.xcarchive.zip
+    steps:
+      - name: Consolidate verified desktop and iOS assets
+        shell: bash
+        run: |
+          release=$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")
+          jq -e --arg tag "$RELEASE_TAG" '
+            .tag_name == $tag and .prerelease and (.draft | not) and (.immutable | not)
+          ' <<< "$release"
+          mkdir release-assets
+          cd release-assets
+          gh release download "$IOS_TAG" --pattern "$IOS_ARCHIVE"
+          printf '8710f43db767a8780999f694dc874f3b11657b2634f574d1ec77fe6b576ddce5  %s\n' "$IOS_ARCHIVE" | sha256sum --check --strict
+
+          cat > SHA256SUMS <<'SUMS'
+          819ccc72b5d505520a8e05db0ca29261bec6235a723323ca2b4d9bcdfdf0720c  Arclight-Code-0.1.13-internal.2-arm64.dmg
+          163b6cb723d730a2bb598d63b67c31928cb0d4d08bec0701c9951b84817b6c04  Arclight-Code-0.1.13-internal.2-x64.dmg
+          b2f2d79eb904287e2ad23c514231c629dc330a56187ab45af55dffc26b5aa29c  Arclight-Code-0.1.13-internal.2-x64.exe
+          a87f7c7d840ebca9bf9558318446f3c72c8ca297970313e58c2c9a13681945b2  Arclight-Code-0.1.13-internal.2-amd64.deb
+          94f5994cf217a6c5440e25f611efdfb104a8834f64775be1420e8f8ee0d56fde  Arclight-Code-x86_64.AppImage
+          SUMS
+          while read -r digest filename; do
+            jq -e --arg name "$filename" --arg digest "sha256:$digest" '
+              any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)
+            ' <<< "$release"
+          done < SHA256SUMS
+
+          existing_ios=$(jq -c --arg name "$IOS_ARCHIVE" '.assets[] | select(.name == $name)' <<< "$release")
+          if [[ -z "$existing_ios" ]]; then
+            gh release upload "$RELEASE_TAG" "$IOS_ARCHIVE"
+          fi
+          sha256sum "$IOS_ARCHIVE" >> SHA256SUMS
+          release=$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")
+          while read -r digest filename; do
+            jq -e --arg name "$filename" --arg digest "sha256:$digest" '
+              any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)
+            ' <<< "$release"
+          done < SHA256SUMS
+
+          # Keep the checksum manifest complete for the published assets.
+          checksum=$(sha256sum SHA256SUMS)
+          if ! jq -e --arg digest "sha256:${checksum%% *}" '
+            any(.assets[]; .name == "SHA256SUMS" and .state == "uploaded" and .digest == $digest)
+          ' <<< "$release" >/dev/null; then
+            gh release upload "$RELEASE_TAG" SHA256SUMS --clobber
+          fi
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID" |
+            jq -e --arg digest "sha256:${checksum%% *}" '
+              any(.assets[]; .name == "SHA256SUMS" and .state == "uploaded" and .digest == $digest)
+            '
+
+          cat > release-notes.md <<'NOTES'
+          Arclight Code internal distribution, with desktop version **0.1.13-internal.2** and mobile version **2.4.0**.
+
+          | Platform | Download |
+          | --- | --- |
+          | macOS (Apple Silicon) | `Arclight-Code-0.1.13-internal.2-arm64.dmg` |
+          | macOS (Intel) | `Arclight-Code-0.1.13-internal.2-x64.dmg` |
+          | Windows x64 | `Arclight-Code-0.1.13-internal.2-x64.exe` (includes the WSL runtime) |
+          | Linux x64 | AppImage or Debian package |
+          | iOS arm64 | `Arclight-Code-2.4.0-ios-unsigned.xcarchive.zip` |
+
+          The Android 2.4.0 signed APK has been built for the internal download site. Its GitHub asset upload is pending.
+
+          This prerelease is for manual installation. macOS and Windows installers lack distribution signing. The iOS archive requires Apple code signing and provisioning before installation on a physical iPhone.
+
+          Desktop build commit: `a5d27fac8235b18d067e8bf16f46902ede271017`.
+          Mobile build commit: `db222101a16886bb9c6eb887e7c82bb93fefa1a0`.
+          See `SHA256SUMS` for the checksums of the published assets.
+          NOTES
+          gh release edit "$RELEASE_TAG" --title "Arclight Code 0.1.13-internal.2" --notes-file release-notes.md --prerelease --latest=false
