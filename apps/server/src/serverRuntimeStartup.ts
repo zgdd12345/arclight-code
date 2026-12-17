@@ -51,6 +51,7 @@ import * as ServerSettings from "./serverSettings.ts";
 import { forkParked, forkParkedFiber } from "./serverActivation.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { getServerOwners } from "./telemetry/Identify.ts";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { headlessServeOutput, resolveLocalOrigin } from "./startupAccess.ts";
@@ -147,6 +148,7 @@ export const makeCommandGate = Effect.gen(function* () {
 });
 
 const recordStartupHeartbeat = Effect.gen(function* () {
+  if (!ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED) return;
   const analytics = yield* AnalyticsService.AnalyticsService;
   const projects = yield* ProjectService.ProjectService;
   const threads = yield* ThreadManagement.ThreadManagementService;

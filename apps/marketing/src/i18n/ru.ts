@@ -72,5 +72,7 @@ export const ru: Messages = {
     sourcePairing:
       "Откройте ссылку, указанную в терминале как «Pairing URL», чтобы подключить браузер.",
     releasesPage: "странице релизов GitHub",
+    downloadFor: "Скачать для {platform}",
+    installersUnavailable: "Установщики пока недоступны.",
   },
 };

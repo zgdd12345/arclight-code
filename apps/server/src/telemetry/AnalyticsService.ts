@@ -142,6 +142,14 @@ function serverOsFromNodePlatform(platform: string): ClientOs {
   }
 }
 
+const disabled = AnalyticsService.of({
+  record: Effect.fn("AnalyticsService.record")(() => Effect.succeed(false)),
+  flush: Effect.void,
+  recordOwners: Effect.fn("AnalyticsService.recordOwners")(() => Effect.void),
+});
+
+export const layerDisabled = Layer.succeed(AnalyticsService, disabled);
+
 /** @public */
 /** @public */
 export const make = Effect.gen(function* () {
@@ -160,11 +168,7 @@ export const make = Effect.gen(function* () {
     enabledAtStartup === false ||
     (enabledAtStartup === undefined && !awaitingShellConsent)
   ) {
-    return AnalyticsService.of({
-      record: Effect.fn("AnalyticsService.record")(() => Effect.succeed(false)),
-      flush: Effect.void,
-      recordOwners: Effect.fn("AnalyticsService.recordOwners")(() => Effect.void),
-    });
+    return disabled;
   }
 
   // A cached PATH does not establish consent from the current login shell.

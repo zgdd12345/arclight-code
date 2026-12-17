@@ -1,5 +1,6 @@
 import type { ManagedPolicySummary } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import {
   nodeProcessRuntimeAttributes,
   processServiceInstanceId,
@@ -37,7 +38,10 @@ export const relayLayer = (
       // Desktop shell discovery updates this record in place, so it is reread per span.
       const environment = yield* HostProcess.Environment;
       return RelayTracing.layer(
-        ManagedPolicy.deniedBy(policy, "telemetry") === undefined ? tracingConfig : null,
+        ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED &&
+          ManagedPolicy.deniedBy(policy, "telemetry") === undefined
+          ? tracingConfig
+          : null,
         // Never the operator's own `service.instance.id`: it names their machine for their receiver.
         { ...resource, serviceInstanceId: processServiceInstanceId() },
         { isEnabled: () => allowedFor(environment, undefined) },

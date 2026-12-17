@@ -1,4 +1,5 @@
 import type { RelayManagedEndpoint } from "@t3tools/contracts/relay";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import * as Schema from "effect/Schema";
 
 const DNS_LABEL_MAX_LENGTH = 63;
@@ -11,8 +12,12 @@ export const MANAGED_ENDPOINT_ZONE_OWNER_STAGE = "prod";
 // as received, and request URLs are recorded only by the relay's own spans, which apply
 // route redaction before export to Axiom.
 export const RELAY_WORKER_OBSERVABILITY = {
-  enabled: true,
-  logs: { enabled: true, invocationLogs: false, headSamplingRate: 0.01 },
+  enabled: ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED,
+  logs: {
+    enabled: ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED,
+    invocationLogs: false,
+    headSamplingRate: 0.01,
+  },
 } as const;
 
 export class RelayPublicDomainLabelTooLongError extends Schema.TaggedError<RelayPublicDomainLabelTooLongError>()(

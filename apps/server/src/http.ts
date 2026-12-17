@@ -4,6 +4,7 @@ import {
   AuthOrchestrationReadScope,
   EnvironmentHttpApi,
 } from "@t3tools/contracts";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import { isDevProxiedPath } from "@t3tools/shared/devProxy";
 import {
   injectMcpAppCookieBootstrap,
@@ -441,6 +442,9 @@ export const layerOtlpTracesProxyRoute = HttpRouter.add(
   OTLP_TRACES_PROXY_PATH,
   Effect.gen(function* () {
     yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
+    if (!ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED) {
+      return HttpServerResponse.empty({ status: 204 });
+    }
     const request = yield* HttpServerRequest.HttpServerRequest;
     const config = yield* ServerConfig.ServerConfig;
     const otlpTracesUrl = config.otlpTracesUrl;

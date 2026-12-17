@@ -1029,3 +1029,82 @@ it.effect("requires provider management to send /logout through chat", () =>
     ]);
   }).pipe(Effect.scoped),
 );
+
+it.effect(
+  "requires settings:write for default legacy T3 import and adds filesystem:read for custom paths",
+  () =>
+    Effect.gen(function* () {
+      const legacyTags = [
+        WS_METHODS.serverInspectLegacyT3Settings,
+        WS_METHODS.serverImportLegacyT3Settings,
+      ] as const;
+      const group = WsRpcGroup.omit(
+        ...[...WsRpcGroup.requests.keys()].filter(
+          (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof legacyTags)[number]> =>
+            !(legacyTags as ReadonlyArray<string>).includes(tag),
+        ),
+      );
+      const inspectResult = {
+        status: "ready" as const,
+        defaultSourcePath: "/home/u/.t3/userdata/settings.json",
+        sourcePath: "/home/u/.t3/userdata/settings.json",
+        portableKeys: ["branchNamePrefix"],
+        skippedManagedKeys: [],
+        skippedUnavailableModelKeys: [],
+        ignoredKeys: [],
+        invalidKeys: [],
+      };
+      const importResult = {
+        sourcePath: "/home/u/.t3/userdata/settings.json",
+        appliedKeys: ["branchNamePrefix"],
+        skippedManagedKeys: [],
+        skippedUnavailableModelKeys: [],
+        ignoredKeys: [],
+        invalidKeys: [],
+        settings: DEFAULT_SERVER_SETTINGS,
+      };
+      const handlers = group.toLayer({
+        [WS_METHODS.serverInspectLegacyT3Settings]: () => Effect.succeed(inspectResult),
+        [WS_METHODS.serverImportLegacyT3Settings]: () => Effect.succeed(importResult),
+      });
+
+      const settingsWriter = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(Layer.merge(handlers, RpcAuthorization.layer([AuthSettingsWriteScope]))),
+      );
+      expect(yield* settingsWriter[WS_METHODS.serverInspectLegacyT3Settings]({})).toEqual(
+        inspectResult,
+      );
+      expect(yield* settingsWriter[WS_METHODS.serverImportLegacyT3Settings]({})).toEqual(
+        importResult,
+      );
+      expect(
+        yield* settingsWriter[WS_METHODS.serverInspectLegacyT3Settings]({
+          sourcePath: "/custom/.t3",
+        }).pipe(Effect.flip),
+      ).toMatchObject({ requiredPermission: AuthFilesystemReadScope });
+      expect(
+        yield* settingsWriter[WS_METHODS.serverImportLegacyT3Settings]({
+          sourcePath: "/custom/.t3",
+        }).pipe(Effect.flip),
+      ).toMatchObject({ requiredPermission: AuthFilesystemReadScope });
+
+      const customPathAllowed = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(
+          Layer.merge(
+            handlers,
+            RpcAuthorization.layer([AuthSettingsWriteScope, AuthFilesystemReadScope]),
+          ),
+        ),
+      );
+      expect(
+        yield* customPathAllowed[WS_METHODS.serverInspectLegacyT3Settings]({
+          sourcePath: "/custom/.t3",
+        }),
+      ).toEqual(inspectResult);
+      expect(
+        yield* customPathAllowed[WS_METHODS.serverImportLegacyT3Settings]({
+          sourcePath: "/custom/.t3",
+        }),
+      ).toEqual(importResult);
+    }).pipe(Effect.scoped),
+);

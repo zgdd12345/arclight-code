@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { fetchLatestInstallers, RELEASES_URL } from "./releases";
+import { fetchLatestInstallers, installerPlatform, RELEASES_URL } from "./releases";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -13,16 +13,22 @@ describe("fetchLatestInstallers", () => {
     await expect(fetchLatestInstallers()).resolves.toEqual([]);
   });
 
-  it("requests the fork and lists only its uploaded desktop installers", async () => {
+  it("requests the fork and lists only its uploaded installers", async () => {
     const installer = {
       name: "Arclight-Code-arm64.dmg",
       state: "uploaded",
       browser_download_url: `${RELEASES_URL}/download/v1.0.0/Arclight-Code-arm64.dmg`,
     };
+    const apk = {
+      name: "Arclight-Code-2.4.0-android.apk",
+      state: "uploaded",
+      browser_download_url: `${RELEASES_URL}/download/v2.4.0/Arclight-Code-2.4.0-android.apk`,
+    };
     const fetchRelease = vi.fn(async () =>
       Response.json({
         assets: [
           installer,
+          apk,
           { ...installer, state: "open" },
           {
             ...installer,
@@ -39,7 +45,8 @@ describe("fetchLatestInstallers", () => {
     );
     vi.stubGlobal("fetch", fetchRelease);
 
-    await expect(fetchLatestInstallers()).resolves.toEqual([installer]);
+    await expect(fetchLatestInstallers()).resolves.toEqual([installer, apk]);
+    expect(installerPlatform(apk.name)).toBe("Android (.apk)");
     expect(fetchRelease).toHaveBeenCalledWith(
       "https://api.github.com/repos/zgdd12345/arclight-code/releases/latest",
     );

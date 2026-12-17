@@ -9,6 +9,7 @@ import {
   type SourceControlDefinition,
 } from "@t3tools/client-runtime/source-control-clients";
 import { DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import * as Schema from "effect/Schema";
 import { decodeMsg, msg, useMessages } from "gt-react";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
@@ -909,6 +910,29 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "import-legacy-t3-settings",
+    title: msg("Import from T3 Code"),
+    to: "/settings/maintenance",
+    scope: "environment",
+    searchTerms: [
+      msg("migrate migration legacy t3.json settings.json userdata import preferences"),
+    ],
+  },
+  {
+    id: "copy-environment-preferences",
+    title: msg("Copy preferences to another environment"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("copy sync transfer environment portable preferences remote local")],
+  },
+  {
+    id: "export-import-environment-preferences",
+    title: msg("Export or import preferences file"),
+    to: "/settings/maintenance",
+    scope: "environment",
+    searchTerms: [msg("export import json backup restore portable preferences settings.json")],
+  },
+  {
     id: "new-threads",
     title: msg("New threads"),
     to: "/settings/threads",
@@ -1741,6 +1765,7 @@ export function settingsForThisPlatform(
   const platform = typeof navigator === "undefined" ? "" : navigator.platform;
   return items.filter(
     (item) =>
+      (ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED || item.id !== "telemetry-export") &&
       (isElectron || item.desktopOnly !== true) &&
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.macOnly || isMacPlatform(platform)) &&

@@ -71,5 +71,7 @@ export const ko: Messages = {
       "macOS, Linux 또는 WSL을 사용하는 Windows에 Git과 {link}를 설치한 뒤 터미널에서 다음 명령을 실행하세요.",
     sourcePairing: "터미널에 표시된 Pairing URL을 열어 브라우저를 연결하세요.",
     releasesPage: "GitHub 릴리스 페이지",
+    downloadFor: "{platform}용 다운로드",
+    installersUnavailable: "현재 다운로드할 수 있는 설치 파일이 없습니다.",
   },
 };

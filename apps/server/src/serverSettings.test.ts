@@ -1119,6 +1119,22 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("keeps agent feedback off for saved settings and settings updates", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      const settings = yield* ServerSettingsModule.ServerSettingsService;
+      yield* fs.writeFileString(config.settingsPath, '{"agentFeedback":{"mode":"auto"}}');
+
+      assert.equal((yield* settings.getSettings).agentFeedback.mode, "off");
+      const updated = yield* settings.updateSettings({ agentFeedback: { mode: "on-request" } });
+      assert.equal(updated.agentFeedback.mode, "off");
+      yield* settings.withSettingsSnapshot((snapshot) =>
+        Effect.sync(() => assert.equal(snapshot.agentFeedback.mode, "off")),
+      );
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("keeps a default-off provider's new instance disabled and sparse on disk", () =>
     Effect.gen(function* () {
       const serverConfig = yield* ServerConfig.ServerConfig;

@@ -74,5 +74,7 @@ export const es: Messages = {
     sourcePairing:
       "Abre el enlace que aparece como «Pairing URL» en la terminal para conectar tu navegador.",
     releasesPage: "página de versiones de GitHub",
+    downloadFor: "Descargar para {platform}",
+    installersUnavailable: "No hay instaladores disponibles por el momento.",
   },
 };

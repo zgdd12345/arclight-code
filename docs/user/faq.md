@@ -65,7 +65,7 @@ No. Arclight Code focuses on frontier coding agents.
 
 Your host machine sends code and prompts directly to your chosen provider. With T3 Connect, client traffic travels over a Cloudflare tunnel (`cloudflared` on your machine). The upstream T3 Connect relay coordinates the link without proxying your HTTP or WebSocket sessions.
 
-Arclight Code ships with product usage reporting off by default. See [Product usage data](./telemetry.md).
+Arclight Code disables product usage reporting in its builds. See [Product usage data](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 

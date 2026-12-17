@@ -8,12 +8,10 @@ import {
 } from "./deploymentConfig.ts";
 
 describe("relay Worker observability", () => {
-  it("records request URLs only through the relay's own redacting spans", () => {
-    expect(RELAY_WORKER_OBSERVABILITY.logs).toEqual({
-      enabled: true,
-      invocationLogs: false,
-      headSamplingRate: 0.01,
-    });
+  it("keeps Cloudflare Worker observability and invocation logs disabled", () => {
+    expect(RELAY_WORKER_OBSERVABILITY.enabled).toBe(false);
+    expect(RELAY_WORKER_OBSERVABILITY.logs.enabled).toBe(false);
+    expect(RELAY_WORKER_OBSERVABILITY.logs.invocationLogs).toBe(false);
   });
 });
 

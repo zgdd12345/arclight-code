@@ -710,6 +710,10 @@
     "./assistantInsights": {
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
+    },
+    "./portableSettings": {
+      "types": "./src/portableSettings.ts",
+      "import": "./src/portableSettings.ts"
     }
   },
   "scripts": {

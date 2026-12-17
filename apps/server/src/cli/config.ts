@@ -491,7 +491,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   );
   const logLevel = Option.getOrElse(cliLogLevel, () => env.logLevel);
 
-  const otel = yield* OtelEnvironment.load;
+  const otel = yield* OtelEnvironment.loadForProduct;
 
   const signalExport: SignalExport = {
     protocol: env.otlpProtocol,

@@ -70,6 +70,8 @@ export const en = {
       "Install Git and {link} on macOS, Linux, or Windows with WSL, then run these commands in a terminal.",
     sourcePairing: "Open the Pairing URL printed in the terminal to connect your browser.",
     releasesPage: "GitHub releases page",
+    downloadFor: "Download for {platform}",
+    installersUnavailable: "Installers are currently unavailable.",
   },
 };
 

@@ -76,5 +76,7 @@ export const ptBR: Messages = {
     sourcePairing:
       "Abra o link exibido como “Pairing URL” no terminal para conectar seu navegador.",
     releasesPage: "página de releases do GitHub",
+    downloadFor: "Baixar para {platform}",
+    installersUnavailable: "Nenhum instalador está disponível no momento.",
   },
 };

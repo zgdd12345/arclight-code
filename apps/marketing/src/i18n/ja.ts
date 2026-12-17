@@ -75,5 +75,7 @@ export const ja: Messages = {
     sourcePairing:
       "ブラウザーを接続するには、ターミナルに「Pairing URL」として表示されたリンクを開いてください。",
     releasesPage: "GitHub のリリースページ",
+    downloadFor: "{platform} 版をダウンロード",
+    installersUnavailable: "現在ダウンロードできるインストーラーはありません。",
   },
 };

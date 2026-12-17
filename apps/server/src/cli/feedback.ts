@@ -1,4 +1,5 @@
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -126,7 +127,9 @@ export const feedbackCommand = Command.make("feedback", {
     Flag.withDescription("What went wrong."),
   ),
   subject: Flag.String("subject").pipe(
-    Flag.withDescription("The T3 tool name, t3 command such as `arclight thread send`, or `general`."),
+    Flag.withDescription(
+      "The T3 tool name, t3 command such as `arclight thread send`, or `general`.",
+    ),
   ),
   expected: Flag.String("expected").pipe(Flag.withDescription("What you expected.")),
   actual: Flag.String("actual").pipe(Flag.withDescription("What happened instead.")),
@@ -135,11 +138,12 @@ export const feedbackCommand = Command.make("feedback", {
     Flag.withDefault(""),
   ),
 }).pipe(
-  Command.withDescription(
-    "Send an agent feedback report. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
-  ),
-  Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
-    withThreadTools(
+  Command.withDescription("Read agent feedback reports saved on this machine."),
+  Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) => {
+    if (!ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED) {
+      return feedbackOff({ tool: "t3_feedback" }).pipe(reportThreadErrors);
+    }
+    return withThreadTools(
       { baseDir, json: true, clientLabel: FEEDBACK_CLI_CLIENT_LABEL },
       Effect.fn("cli.feedback.submit")(function* (tools) {
         const report = yield* tools.call(
@@ -149,7 +153,7 @@ export const feedbackCommand = Command.make("feedback", {
         );
         yield* printJson(report);
       }),
-    ).pipe(Effect.catchTags({ ThreadToolMissingError: feedbackOff }), reportThreadErrors),
-  ),
+    ).pipe(Effect.catchTags({ ThreadToolMissingError: feedbackOff }), reportThreadErrors);
+  }),
   Command.withSubcommands([feedbackListCommand]),
 );

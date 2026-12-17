@@ -103,6 +103,7 @@ import { getProviderSummary } from "../settings/providerStatus";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
 import { useDesktopCliCommand } from "../settings/CliCommandSettingsRow";
 import { CodexSetupSection } from "../settings/CodexSetupSection";
+import { WelcomeLegacyT3ImportSection } from "../settings/EnvironmentPreferencesTransfer";
 import { readCodexSetupMode } from "../settings/CodexSetupSection.logic";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -308,6 +309,7 @@ export function WelcomePage({
                 isPrimary={isPrimary}
                 onImportSourceEnabled={() => scans[0]?.refresh()}
               />
+              <WelcomeLegacyT3ImportSection environmentId={environmentId} disabled={isImporting} />
               <div id={`projects:${environmentId}`}>
                 {scanRequested ? (
                   <ProjectsSection

@@ -2,6 +2,26 @@
 
 Unified release workflow: `.github/workflows/release.yml`. It runs only in `zgdd12345/arclight-code` with the repository variable `ARCLIGHT_RELEASE_ENABLED=true`, and publishes to npm only with `ARCLIGHT_NPM_PUBLISH=true`. Beta is a product label, not a release channel—channels remain `stable` and `nightly` (plus `preview` for maintainer test builds).
 
+## Arclight desktop prereleases
+
+Use one GitHub prerelease per internal distribution batch. Include desktop installers, the signed
+Android APK, and any iOS build archive in that release. Record the desktop and mobile versions,
+source revisions, and signing status in its notes. Update `SHA256SUMS` to cover every attached
+package after uploading verified mobile artifacts.
+
+The tagged commit must contain the desktop installer workflow and packaging changes available on
+`origin/arclight/desktop-release`. These commands release the checked-out commit as
+`0.1.13-internal.3`.
+
+```sh
+git tag arclight-desktop-0.1.13-internal.3
+git push origin refs/tags/arclight-desktop-0.1.13-internal.3
+```
+
+GitHub Actions builds and checks macOS (Apple Silicon and Intel), Windows x64, and Linux x64
+installers and publishes them with `SHA256SUMS` in one GitHub prerelease. The prerelease is for
+manual installation. Desktop auto-updates use the update feeds described below.
+
 ## Channels and triggers
 
 - **Stable (`channel=stable` on `main`, or pushing a `vX.Y.Z` tag):** Manual dispatch promotes the **latest published nightly commit** (not `main` HEAD) using its base version unless overridden. Pushing a `vX.Y.Z` tag ships that exact commit. Finalization commits version bumps to `main` using `RELEASE_APP_ID` / `RELEASE_APP_PRIVATE_KEY`.
@@ -37,6 +57,35 @@ Labeling a same-repo PR `relay:preview` deploys stage `pr-<number>` (cleaned up 
 `RELAY_TUNNEL_CLEANUP_MODE` and `RELAY_LEGACY_TUNNEL_CLEANUP_MODE` accept `off` (default), `dry-run`, or `enabled` and take effect on the next relay deploy (without `force`). Monitor `relay.managed_endpoint_reaper.sweep` spans in Axiom. To stop cleanup during an incident, set the mode to `off` and redeploy the relay.
 
 ## Mobile releases
+
+For Arclight, use the app identifiers in `apps/mobile/app.config.ts`. The native Android release
+build can run on Linux with the Android SDK, JDK 17, and the pinned workspace Node.js version.
+From `apps/mobile`, generate the native project and build a standalone APK.
+
+```sh
+export APP_VARIANT=production EXPO_NO_TELEMETRY=1 T3CODE_MOBILE_UPDATES_ENABLED=0
+vp exec expo prebuild --platform android --no-install
+cd android
+./gradlew :app:assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+```
+
+Sign the resulting release APK with the Arclight signing key using the Android SDK's
+`apksigner` and verify its certificate before mirroring it on the intranet download page.
+Keep the signing key and its credentials outside the repository, and reuse the same key
+and application ID with an increasing Android version code for updates. Google Play
+distribution uses an Android App Bundle.
+
+The iOS build workflow on `origin/arclight/mobile-build` uses GitHub's Xcode runner to
+compile an unsigned arm64 device archive. Push an `arclight-ios-X.Y.Z-unsigned.N` tag
+on a commit containing that workflow. Include its verified archive in the corresponding product
+prerelease. Installing on a physical iPhone requires Apple code
+signing and provisioning. A free Apple Account can use Xcode's Personal Team mode for
+personal device testing, with seven-day provisioning. See the
+[Personal Team build instructions](../../apps/mobile/README.md#development).
+TestFlight and App Store distribution require an Apple developer membership and App Store Connect.
+
+The checked-in `mobile-eas-production.yml` and `mobile-android-apk.yml` workflows are scoped to
+`pingdotgg/t3code`. The current store builds and APK mirroring described here apply to upstream.
 
 - **iOS TestFlight / App Store:** Merges to `main` publish compatible OTAs and build TestFlight prereleases (`testflight` profile at `3.0.0`). To cut an App Store build, dispatch **Mobile EAS Production** (`mode=build`, `profile=production`, `platform=ios`, explicit version). Before shipping `3.0.0` to the App Store, advance `build.testflight.env.T3CODE_MOBILE_VERSION` in `apps/mobile/eas.json` to the next unreleased major.
 - **Android APK mirror:** `.github/workflows/mobile-android-apk.yml` polls Google Play Alpha hourly and mirrors new Play-signed universal APKs to `android-beta-<build-number>` prereleases (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`). Nightlies attach the latest internal-testing APK when available.

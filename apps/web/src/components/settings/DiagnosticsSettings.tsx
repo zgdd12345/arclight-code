@@ -4,6 +4,7 @@ import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@t3tools/client-runtime/state/usage-access";
 import { environmentSession } from "../../state/session";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -850,6 +851,7 @@ function DiagnosticsSettingsBody() {
   const [exportFormEnvironmentId, setExportFormEnvironmentId] =
     useState<typeof environmentId>(null);
   if (
+    ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED &&
     exportFormEnvironmentId !== environmentId &&
     canReadDiagnostics &&
     !isInitialLoading &&
@@ -1409,7 +1411,9 @@ function DiagnosticsSettingsBody() {
           />
         )}
       </SettingsSection>
-      {exportFormEnvironmentId === environmentId && <TelemetryExportSettings />}
+      {ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED && exportFormEnvironmentId === environmentId ? (
+        <TelemetryExportSettings />
+      ) : null}
     </SettingsPageContainer>
   );
 }

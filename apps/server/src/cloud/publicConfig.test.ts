@@ -55,23 +55,19 @@ it.effect("derives direct Clerk OAuth endpoints from statically injected public 
   }),
 );
 
-it("requires telemetry opt-in with either built-in or runtime relay tracing credentials", () => {
+it("discards built-in and runtime relay tracing credentials even with opt-in", () => {
   const fallback = {
     tracesUrl: "https://embedded.example.test/v1/traces",
     tracesDataset: "embedded-dataset",
     tracesToken: "embedded-token",
   };
   const env = {
-    T3CODE_TELEMETRY_ENABLED: "false",
+    T3CODE_TELEMETRY_ENABLED: "true",
     T3CODE_OTEL_SDK_DISABLED: "false",
   };
 
   assert.equal(resolveRelayClientTracingConfig({}, fallback), null);
   assert.equal(resolveRelayClientTracingConfig(env, fallback), null);
-  assert.deepEqual(
-    resolveRelayClientTracingConfig({ T3CODE_TELEMETRY_ENABLED: "true" }, fallback),
-    fallback,
-  );
   assert.equal(
     resolveRelayClientTracingConfig(
       {

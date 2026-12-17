@@ -28,6 +28,9 @@ count as product use.
 
 ## Collection boundary and delivery
 
+Arclight builds disable the project-owned delivery path. The collection and delivery details below
+describe the upstream-compatible implementation retained in source for protocol compatibility.
+
 - Payloads stay strictly to product metadata, closed contract enums, and normalized measurements:
   never attach prompts, file paths, credentials, raw provider payloads, device names, conversation
   IDs, or user-named provider instance IDs. Models in the bundled manifest or a vendor's own
@@ -50,16 +53,12 @@ count as product use.
 
 ## Opt-in and opt-out
 
-- **No built-in receiver.** The source names no ingest host or key, so an unconfigured build cannot
-  report. Product analytics needs an explicit `T3CODE_TELEMETRY_ENABLED=true` plus
-  `T3CODE_TELEMETRY_HOST` and `T3CODE_TELEMETRY_KEY`; `DO_NOT_TRACK` and managed policy take
-  precedence.
+- **Arclight delivery is disabled.** The Arclight product switch prevents product analytics from
+  sending, even when `T3CODE_TELEMETRY_ENABLED`, receiver variables, or a saved endpoint are present.
 - **Relay tracing and mobile crash reports share one gate**, `isRelayTracingEnabled` in
-  [`otelEnvironment.ts`](../../packages/shared/src/otelEnvironment.ts). It needs the same opt-in, and
-  nothing overrides `DO_NOT_TRACK`, because that data goes to the relay operator. Browser and mobile
-  builds apply it before embedding a collector, so a build made without it cannot be opted in later.
-- **OTLP export goes to the user's own receiver**, so an endpoint is its only switch. A standard
-  `OTEL_EXPORTER_OTLP_*` variable set for another tool counts as one. `DO_NOT_TRACK` stops it from every
-  source, and `T3CODE_OTEL_SDK_DISABLED=false` lets it through.
+  [`otelEnvironment.ts`](../../packages/shared/src/otelEnvironment.ts). Arclight fixes this gate to
+  disabled before build-time collector values are embedded.
+- **OTLP export remains available in the shared implementation for compatibility**, but Arclight's
+  product switch prevents project-owned export from starting.
 - The [telemetry inventory](../operations/06_telemetry-inventory.md) lists every outbound path and how to
   recheck it. Update it when adding a path, upgrading an SDK it names, or merging upstream.

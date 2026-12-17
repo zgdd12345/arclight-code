@@ -1,5 +1,9 @@
 # Relay observability
 
+Arclight turns off relay OTLP export, Cloudflare Worker observability, and mobile diagnostic
+forwarding. The queries below apply to historical upstream data. Existing telemetry resources
+remain available for reading historical records.
+
 The relay Alchemy stack (`infra/relay`) provisions stage-scoped Axiom datasets (`t3-code-relay-traces-<stage>`, `t3-code-mobile-logs-<stage>`, `t3-code-mobile-metrics-<stage>`), scoped write-only ingest tokens, the `t3-code-mobile-sourcemaps-<stage>` R2 bucket, and health dashboards (`t3-code-relay-health`, `t3-code-mobile-health`).
 
 Prefer Axiom dashboards and APL queries over tailing the Cloudflare Worker. Scripted queries use account-level `AXIOM_TOKEN` + `AXIOM_ORG_ID` (runtime ingest tokens are write-only). Effect HTTP attributes live under `attributes.http.*`, and relay custom annotations live under `attributes.custom`.
@@ -17,7 +21,7 @@ Threshold monitors in [`infra/relay/src/monitoring.ts`](../../infra/relay/src/mo
 
 ## Mobile crashes and errors
 
-Mobile builds made with `T3CODE_TELEMETRY_ENABLED=true` and a relay URL send `expo-observe` telemetry to the relay (`/v1/mobile/observe`); other builds send none. The relay forwards logs, metrics, and spans to Axiom and symbolicates release Hermes JS stacks using source maps from R2 (`relay.symbolication.status` records the outcome).
+Historical mobile reports in Axiom include symbolicated Hermes stacks when R2 held a source map for the build. Arclight mobile builds omit the native Observe exporter and the release pipeline skips uploads of crash symbolication files.
 
 - **Counting real native crashes:** Fatal JS errors also trigger a native abort; filter out `relay.crash.js_fatal` (and Android OS `SIGKILL`s, which indicate memory pressure/swiping) when counting native crashes:
 
@@ -36,5 +40,4 @@ Mobile builds made with `T3CODE_TELEMETRY_ENABLED=true` and a relay URL send `ex
     $(printf '0x%x' $((0x100000000 + <offset>)))
   ```
 
-- **Source map upload secret:** `MOBILE_SOURCEMAPS_R2` comes from Alchemy output `mobileSourceMapsUploadCredentials` (`cd infra/relay && vp exec alchemy state read T3CodeRelay/prod/output`). Store it as a GitHub Actions secret (for OTA updates, which are [off by default](../internals/13_mobile-development.md#outbound-traffic-defaults)) and as an EAS `production`-only secret (never `preview`, which runs PR code).
 - **Mobile alerts ([`infra/relay/src/mobileTelemetry/monitoring.ts`](../../infra/relay/src/mobileTelemetry/monitoring.ts)):** Crash spikes right after a release usually indicate a bad OTA—roll back in EAS. Android OS-kill spikes lag releases and point to memory leaks or main-thread freezes.

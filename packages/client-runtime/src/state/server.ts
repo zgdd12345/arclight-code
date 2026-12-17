@@ -1941,6 +1941,26 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     updateSettings,
     mutateProviderInstance: updateSettings,
+    legacyT3SettingsStatus: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:server:legacy-t3-settings-status",
+      staleTimeMs: 30_000,
+      execute: (input: EnvironmentRpcInput<typeof WS_METHODS.serverInspectLegacyT3Settings>) =>
+        requestGuarded(WS_METHODS.serverInspectLegacyT3Settings, input),
+    }),
+    inspectLegacyT3Settings: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:inspect-legacy-t3-settings",
+      tag: WS_METHODS.serverInspectLegacyT3Settings,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => `${environmentId}:${input.sourcePath ?? ""}`,
+      },
+    }),
+    importLegacyT3Settings: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:import-legacy-t3-settings",
+      tag: WS_METHODS.serverImportLegacyT3Settings,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
     prepareAcpRegistryAgent: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:acp-registry:prepare",
       tag: WS_METHODS.serverPrepareAcpRegistryAgent,

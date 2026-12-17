@@ -384,6 +384,10 @@ import {
 import {
   ServerConfigStreamEvent,
   DesktopUpdateCommitInput,
+  LegacyT3SettingsImportError,
+  LegacyT3SettingsImportInput,
+  LegacyT3SettingsImportResult,
+  LegacyT3SettingsInspectResult,
   OtlpEndpointCheckInput,
   ServerPrepareTriageError,
   ServerPrepareTriageInput,
@@ -634,6 +638,8 @@ export const WS_METHODS = {
   peerLinksPairLink: "peerLinks.pairLink",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
+  serverInspectLegacyT3Settings: "server.inspectLegacyT3Settings",
+  serverImportLegacyT3Settings: "server.importLegacyT3Settings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
   serverCheckSecretSource: "server.checkSecretSource",
   serverSearchAcpRegistry: "server.searchAcpRegistry",
@@ -1128,6 +1134,22 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
   }),
   success: ServerSettings,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsServerInspectLegacyT3SettingsRpc = Rpc.make(WS_METHODS.serverInspectLegacyT3Settings, {
+  payload: LegacyT3SettingsImportInput,
+  success: LegacyT3SettingsInspectResult,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsServerImportLegacyT3SettingsRpc = Rpc.make(WS_METHODS.serverImportLegacyT3Settings, {
+  payload: LegacyT3SettingsImportInput,
+  success: LegacyT3SettingsImportResult,
+  error: Schema.Union([
+    LegacyT3SettingsImportError,
+    ServerSettingsError,
+    EnvironmentAuthorizationError,
+  ]),
 });
 
 const WsServerDiscoverSourceControlRpc = Rpc.make(WS_METHODS.serverDiscoverSourceControl, {
@@ -2634,6 +2656,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
+  WsServerInspectLegacyT3SettingsRpc,
+  WsServerImportLegacyT3SettingsRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,

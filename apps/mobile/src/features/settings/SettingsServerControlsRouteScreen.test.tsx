@@ -95,6 +95,9 @@ vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
   }),
 }));
 vi.mock("./components/DatabaseStorageNotice", () => ({ DatabaseStorageNotice: () => null }));
+vi.mock("./components/EnvironmentPreferencesTransferSection", () => ({
+  EnvironmentPreferencesTransferSection: () => null,
+}));
 vi.mock("./components/SettingsSection", () => ({ SettingsSection: Children }));
 vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: () => null }));
 vi.mock("./components/SettingsSwitchRow", () => ({
@@ -128,6 +131,7 @@ vi.mock("./components/BranchNamingSettings", () => ({
 }));
 vi.mock("./settings-environment-filter", () => ({
   useSettingsEnvironmentFilter: () => ({
+    availableTargets: mocks.targets,
     selectedTargets: mocks.targets,
     projectGroups: [
       {

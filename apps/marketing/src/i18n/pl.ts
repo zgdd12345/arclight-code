@@ -81,5 +81,7 @@ export const pl: Messages = {
       "Zainstaluj Git i {link} na macOS, Linuksie lub Windows z WSL, a następnie uruchom te polecenia w terminalu.",
     sourcePairing: "Otwórz adres parowania wyświetlony w terminalu, aby połączyć przeglądarkę.",
     releasesPage: "stronie wydań na GitHubie",
+    downloadFor: "Pobierz dla {platform}",
+    installersUnavailable: "Instalatory są obecnie niedostępne.",
   },
 };

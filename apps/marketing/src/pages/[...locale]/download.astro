@@ -1,7 +1,7 @@
 ---
 import icon from "../../../../../assets/prod/logo.svg?url";
 import Layout from "../../layouts/Layout.astro";
-import { RELEASES_URL } from "../../lib/releases";
+import { installerPlatform, isInstaller, RELEASES_URL } from "../../lib/releases";
 import { GITHUB_REPOSITORY_URL, SITE_NAME } from "../../lib/site";
 import { breadcrumbJsonLd, softwareJsonLd } from "../../lib/seo";
 import { messagesFor } from "../../i18n";
@@ -12,6 +12,10 @@ export const getStaticPaths = localeStaticPaths;
 const { locale } = Astro.props;
 const messages = messagesFor(locale);
 const t = messages.download;
+const localInstallers = (process.env.ARCLIGHT_LOCAL_INSTALLERS ?? "")
+  .split(",")
+  .map((name) => name.trim())
+  .filter((name) => /^[a-z0-9][a-z0-9._-]*$/i.test(name) && isInstaller(name));
 
 const sourceCommands = [
   `git clone ${GITHUB_REPOSITORY_URL}.git`,
@@ -50,6 +54,27 @@ const sourceCommands = [
       <h1 class="display">{t.heading}</h1>
     </header>
 
+    <div>
+      <ul
+        class="desktop-installers"
+        data-download-for={t.downloadFor}
+        hidden={localInstallers.length === 0}
+      >
+        {localInstallers.map((name) => (
+          <li>
+            <a class="btn btn-primary btn-lg" href={`/downloads/${name}`} download title={name}>
+              {t.downloadFor.replace("{platform}", installerPlatform(name))}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="download-status" hidden>{t.installersUnavailable}</p>
+      <div class="download-links">
+        <a href={RELEASES_URL}>{t.releasesPage}</a>
+        <a href={GITHUB_REPOSITORY_URL}>{messages.home.browseSource}</a>
+      </div>
+    </div>
+
     <section class="source-setup" aria-labelledby="source-heading" data-rise style="--d:90ms">
       <h2 id="source-heading">{t.sourceHeading}</h2>
       <p>
@@ -60,34 +85,41 @@ const sourceCommands = [
       <pre><code>{sourceCommands}</code></pre>
       <p>{t.sourcePairing}</p>
     </section>
-
-    <div class="download-options" data-rise style="--d:180ms">
-      <ul class="desktop-installers" hidden></ul>
-      <div class="download-links">
-        <a href={RELEASES_URL}>{t.releasesPage}</a>
-        <a href={GITHUB_REPOSITORY_URL}>{messages.home.browseSource}</a>
-      </div>
-    </div>
   </div>
 </Layout>
 
 <script>
-  import { fetchLatestInstallers } from "../../lib/releases";
+  import { installerPlatform, fetchLatestInstallers } from "../../lib/releases";
 
   const list = document.querySelector<HTMLUListElement>(".desktop-installers");
+  const status = document.querySelector<HTMLParagraphElement>(".download-status");
   if (list) {
-    fetchLatestInstallers().catch(() => []).then((installers) => {
-      if (installers.length === 0) return;
-      for (const installer of installers) {
-        const item = document.createElement("li");
-        const link = document.createElement("a");
-        link.href = installer.browser_download_url;
-        link.textContent = installer.name;
-        item.append(link);
-        list.append(item);
-      }
-      list.hidden = false;
-    });
+    const downloadFor = list.dataset.downloadFor ?? "{platform}";
+    fetchLatestInstallers()
+      .catch(() => [])
+      .then((installers) => {
+        if (installers.length === 0) {
+          if (status) status.hidden = list.childElementCount > 0;
+          return;
+        }
+        const items = installers.map(({ name, browser_download_url: href }) => {
+          const item = document.createElement("li");
+          const link = document.createElement("a");
+          link.className = "btn btn-primary btn-lg";
+          link.href = href;
+          link.title = name;
+          link.textContent = downloadFor.replace("{platform}", installerPlatform(name));
+          item.append(link);
+          return item;
+        });
+        const availablePlatforms = new Set(installers.map(({ name }) => installerPlatform(name)));
+        const localFallbacks = [...list.querySelectorAll("li")].filter((item) => {
+          const file = item.querySelector<HTMLAnchorElement>("a[download]")?.title;
+          return file !== undefined && !availablePlatforms.has(installerPlatform(file));
+        });
+        list.replaceChildren(...items, ...localFallbacks);
+        list.hidden = false;
+      });
   }
 </script>
 
@@ -118,6 +150,9 @@ const sourceCommands = [
   .source-setup {
     display: grid;
     gap: 1rem;
+    margin-top: 2.25rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
   }
 
   .source-setup h2 {
@@ -146,21 +181,33 @@ const sourceCommands = [
     font-size: 0.875rem;
   }
 
-  .download-options {
-    margin-top: 2.25rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--border);
-  }
-
   .desktop-installers {
     margin: 0 0 1rem;
     padding: 0;
     list-style: none;
-    overflow-wrap: anywhere;
   }
 
-  .desktop-installers :global(li + li) {
-    margin-top: 0.375rem;
+  .desktop-installers:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.75rem;
+  }
+
+  .desktop-installers :global(.btn) {
+    width: 100%;
+    height: 100%;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .desktop-installers :global(.btn:focus-visible) {
+    outline: 2px solid var(--fg);
+    outline-offset: 3px;
+  }
+
+  .download-status {
+    color: var(--fg-muted);
+    margin-bottom: 1rem;
   }
 
   .download-links {
@@ -169,14 +216,16 @@ const sourceCommands = [
     gap: 0.5rem 1.5rem;
   }
 
-  .download-page :global(a) {
+  .download-links :global(a),
+  .source-setup :global(a) {
     color: var(--fg);
     text-decoration: underline;
     text-decoration-color: var(--fg-dim);
     text-underline-offset: 0.2em;
   }
 
-  .download-page :global(a:hover) {
+  .download-links :global(a:hover),
+  .source-setup :global(a:hover) {
     text-decoration-color: currentColor;
   }
 </style>

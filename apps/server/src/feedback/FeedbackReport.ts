@@ -65,8 +65,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 });
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
-export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in Arclight Code under Settings > Labs, then try again.";
+export const FEEDBACK_OFF_MESSAGE = "Agent feedback is disabled in Arclight Code.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -209,6 +208,8 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 connect publish",
   "t3 connect status",
   "t3 connect unlink",
+  "t3 data",
+  "t3 data import",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;

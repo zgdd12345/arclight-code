@@ -5,16 +5,36 @@ import assetLinks from "../web/public/.well-known/assetlinks.json";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => Object.fromEntries([
-    "APP_VARIANT",
-    "T3CODE_MOBILE_UPDATES_ENABLED",
-    "ARCLIGHT_EXPO_PROJECT_ID",
-    "ARCLIGHT_APP_HOST",
-  ].flatMap((key) => process.env[key] === undefined ? [] : [[key, process.env[key]]])),
+  loadRepoEnv: () =>
+    Object.fromEntries(
+      [
+        "APP_VARIANT",
+        "T3CODE_MOBILE_UPDATES_ENABLED",
+        "ARCLIGHT_EXPO_PROJECT_ID",
+        "ARCLIGHT_APP_HOST",
+        "T3CODE_TELEMETRY_ENABLED",
+        "T3CODE_RELAY_URL",
+        "EXPO_PUBLIC_OTLP_TRACES_URL",
+        "EXPO_PUBLIC_OTLP_TRACES_DATASET",
+        "EXPO_PUBLIC_OTLP_TRACES_TOKEN",
+      ].flatMap((key) => (process.env[key] === undefined ? [] : [[key, process.env[key]]])),
+    ),
 }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+it("omits collector credentials and prevents Observe fallback with explicit telemetry opt-in", async () => {
+  vi.stubEnv("T3CODE_TELEMETRY_ENABLED", "true");
+  vi.stubEnv("T3CODE_RELAY_URL", "https://relay.example.test");
+  vi.stubEnv("EXPO_PUBLIC_OTLP_TRACES_URL", "https://collector.example.test/v1/traces");
+  vi.stubEnv("EXPO_PUBLIC_OTLP_TRACES_DATASET", "traces");
+  vi.stubEnv("EXPO_PUBLIC_OTLP_TRACES_TOKEN", "build-test-token");
+  const { extra } = await loadConfig("production");
+  expect(extra?.observability).toEqual({ enabled: false });
+  expect(extra?.eas?.observe).toEqual({ endpointUrl: "https://observe.invalid" });
+  expect(extra?.relay).toEqual({ url: "https://relay.example.test" });
 });
 
 async function loadConfig(variant: string | undefined) {

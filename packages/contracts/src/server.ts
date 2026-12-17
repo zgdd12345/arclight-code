@@ -1148,3 +1148,82 @@ export class ServerSelfUpdateError extends Schema.TaggedError<ServerSelfUpdateEr
     return `Server update failed: ${this.reason}`;
   }
 }
+
+export const LegacyT3SettingsImportInput = Schema.Struct({
+  sourcePath: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type LegacyT3SettingsImportInput = typeof LegacyT3SettingsImportInput.Type;
+
+export const LegacyT3SettingsInspectStatus = Schema.Literals([
+  "ready",
+  "not-found",
+  "not-readable",
+  "invalid-json",
+  "no-portable-settings",
+  "same-file",
+  "symlink-not-allowed",
+  "file-too-large",
+]);
+export type LegacyT3SettingsInspectStatus = typeof LegacyT3SettingsInspectStatus.Type;
+
+export const LegacyT3SettingsInspectResult = Schema.Struct({
+  status: LegacyT3SettingsInspectStatus,
+  defaultSourcePath: Schema.String,
+  sourcePath: Schema.String,
+  portableKeys: Schema.Array(Schema.String),
+  skippedManagedKeys: Schema.Array(Schema.String),
+  skippedUnavailableModelKeys: Schema.Array(Schema.String),
+  ignoredKeys: Schema.Array(Schema.String),
+  invalidKeys: Schema.Array(Schema.String),
+});
+export type LegacyT3SettingsInspectResult = typeof LegacyT3SettingsInspectResult.Type;
+
+export const LegacyT3SettingsImportResult = Schema.Struct({
+  sourcePath: Schema.String,
+  appliedKeys: Schema.Array(Schema.String),
+  skippedManagedKeys: Schema.Array(Schema.String),
+  skippedUnavailableModelKeys: Schema.Array(Schema.String),
+  ignoredKeys: Schema.Array(Schema.String),
+  invalidKeys: Schema.Array(Schema.String),
+  settings: ServerSettings,
+});
+export type LegacyT3SettingsImportResult = typeof LegacyT3SettingsImportResult.Type;
+
+export const LegacyT3SettingsImportErrorReason = Schema.Literals([
+  "not-found",
+  "not-readable",
+  "invalid-json",
+  "no-portable-settings",
+  "same-file",
+  "symlink-not-allowed",
+  "file-too-large",
+]);
+export type LegacyT3SettingsImportErrorReason = typeof LegacyT3SettingsImportErrorReason.Type;
+
+export class LegacyT3SettingsImportError extends Schema.TaggedError<LegacyT3SettingsImportError>()(
+  "LegacyT3SettingsImportError",
+  {
+    sourcePath: Schema.String,
+    reason: LegacyT3SettingsImportErrorReason,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "not-found":
+        return `No legacy T3 Code settings file was found at ${this.sourcePath}.`;
+      case "not-readable":
+        return `Could not read the legacy T3 Code settings file at ${this.sourcePath}.`;
+      case "invalid-json":
+        return `The legacy T3 Code settings file at ${this.sourcePath} is not valid JSON.`;
+      case "no-portable-settings":
+        return `No compatible portable preferences were found in ${this.sourcePath}.`;
+      case "same-file":
+        return `The selected file (${this.sourcePath}) is already this environment's active settings file.`;
+      case "symlink-not-allowed":
+        return `Cannot import legacy settings from a symbolic link: ${this.sourcePath}.`;
+      case "file-too-large":
+        return `The settings file at ${this.sourcePath} is too large to import.`;
+    }
+  }
+}

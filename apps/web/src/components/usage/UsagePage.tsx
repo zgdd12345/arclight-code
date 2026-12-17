@@ -451,7 +451,7 @@ export function UsagePage({
           />
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
-      {!showingLimits ? (
+      {!showingLimits && !showingProjects ? (
         <span className="hidden min-w-0 truncate text-xs text-muted-foreground @7xl/usage-header:block">
           {windowLabel}
         </span>
@@ -619,6 +619,7 @@ export function UsagePage({
                 <UsageProjects
                   projects={projects}
                   selected={selectedProject}
+                  periodLabel={windowLabel}
                   onSelect={(project) =>
                     onSearchChange({
                       view: "projects",

@@ -285,6 +285,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
+import * as LegacyT3SettingsImport from "./legacyT3SettingsImport.ts";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
@@ -1653,6 +1655,7 @@ export const layerWsRpc = (
       const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
       const secretCheck = yield* SecretCheck.SecretCheck;
       const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
+      const legacyT3SettingsImport = yield* LegacyT3SettingsImport.LegacyT3SettingsImport;
       const textGenerators = yield* TextGenerators.TextGenerators;
       const sourceControlRepositories =
         yield* SourceControlRepositoryService.SourceControlRepositoryService;
@@ -2999,6 +3002,18 @@ export const layerWsRpc = (
               : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
             return ServerSettings.redactServerSettingsForClient(settings, settingsClient);
           }),
+        [WS_METHODS.serverInspectLegacyT3Settings]: (input) =>
+          legacyT3SettingsImport.inspect(input),
+        [WS_METHODS.serverImportLegacyT3Settings]: (input) =>
+          legacyT3SettingsImport.importSettings(input).pipe(
+            Effect.map((result) => ({
+              ...result,
+              settings: ServerSettings.redactServerSettingsForClient(
+                result.settings,
+                settingsClient,
+              ),
+            })),
+          ),
         [WS_METHODS.serverDiscoverSourceControl]: (_input) => sourceControlDiscovery.discover,
         [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
         [WS_METHODS.serverGetTraceDiagnostics]: (_input) =>
@@ -4022,8 +4037,12 @@ export const layer = Layer.unwrap(
             "sec-websocket-extensions"
           ];
         }
-        const clientAnalyticsProps = readClientAnalyticsProps(request);
-        yield* analytics.recordOwners(readClientOwners(request), "client");
+        const clientAnalyticsProps = ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED
+          ? readClientAnalyticsProps(request)
+          : {};
+        if (ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED) {
+          yield* analytics.recordOwners(readClientOwners(request), "client");
+        }
         const reportProfiles = yield* serverBrowser.profileReporter;
         const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
           const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
@@ -4082,7 +4101,12 @@ export const layer = Layer.unwrap(
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
-              Layer.provide(OtlpEndpointCheck.layer),
+              Layer.provide(
+                ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED
+                  ? OtlpEndpointCheck.layer
+                  : OtlpEndpointCheck.layerDisabled,
+              ),
+              Layer.provide(LegacyT3SettingsImport.layer),
               Layer.provide(
                 Layer.succeed(
                   PullRequestReviewGuideService.PullRequestReviewGuideService,

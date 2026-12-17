@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import { ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED } from "@t3tools/shared/arclightProduct";
 import { type ReleaseChannel, releaseResourceAttributes } from "@t3tools/shared/releaseResource";
 import * as RelayTracing from "@t3tools/shared/relayTracing";
 
@@ -24,7 +25,10 @@ const RELEASE_CHANNEL_BY_VARIANT: Readonly<Record<string, ReleaseChannel | undef
 };
 
 export function resolveTracingConfig(): TracingConfig | null {
-  if (Constants.expoConfig?.extra?.observability?.enabled !== true) {
+  if (
+    !ARCLIGHT_FIRST_PARTY_TELEMETRY_ENABLED ||
+    Constants.expoConfig?.extra?.observability?.enabled !== true
+  ) {
     return null;
   }
   const config = resolveCloudPublicConfig();

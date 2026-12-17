@@ -67,5 +67,7 @@ export const zh: Messages = {
       "在 macOS、Linux 或 Windows（使用 WSL）上安装 Git 和 {link}，然后在终端运行以下命令。",
     sourcePairing: "在浏览器中打开终端输出的 Pairing URL，即可连接 Arclight Code。",
     releasesPage: "GitHub 发布页面",
+    downloadFor: "下载 {platform} 安装包",
+    installersUnavailable: "暂时没有可下载的安装包。",
   },
 };
