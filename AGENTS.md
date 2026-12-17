@@ -110,8 +110,8 @@ Most code changes do not need an internal documentation change. Agents can read 
 ## Arclight releases
 
 - Group all platform packages for a distribution batch in one Arclight GitHub prerelease, with one `SHA256SUMS` manifest. Desktop and mobile may have different application versions, which belong in their asset names and release notes. Attach platform build results to the batch's release after verification.
-- Push a new `arclight-desktop-X.Y.Z-internal.N` tag to `zgdd12345/arclight-code` to publish the desktop prerelease. Tag a commit that contains the workflow and packaging changes available on `origin/arclight/desktop-release`. GitHub Actions publishes macOS, Windows, and Linux installers for manual installation. Sync the intranet mirror separately after publication. See [Desktop prereleases](docs/operations/03_release.md#arclight-desktop-prereleases).
-- Build Android APKs with Gradle and reuse the project's APK signing key for direct distribution. Push an `arclight-ios-X.Y.Z-unsigned.N` tag on a commit containing the iOS workflow from `origin/arclight/mobile-build` to compile a device archive without an Apple account. Installing on an iPhone requires Apple signing and provisioning. See [Mobile releases](docs/operations/03_release.md#mobile-releases).
+- Push a new `arclight-desktop-X.Y.Z-internal.N` tag to `zgdd12345/arclight-code` to publish the desktop prerelease. Tag a commit on `arclight/main`, which carries the desktop installer workflow. GitHub Actions publishes macOS, Windows, and Linux installers for manual installation. Sync the intranet mirror separately after publication. See [Desktop prereleases](docs/operations/03_release.md#arclight-desktop-prereleases).
+- Build Android APKs with Gradle and reuse the project's APK signing key for direct distribution. Push an `arclight-ios-X.Y.Z-unsigned.N` tag on an `arclight/main` commit to compile a device archive without an Apple account. Installing on an iPhone requires Apple signing and provisioning. See [Mobile releases](docs/operations/03_release.md#mobile-releases).
 
 ## Plans and work artifacts
 

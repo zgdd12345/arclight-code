@@ -9,18 +9,19 @@ Android APK, and any iOS build archive in that release. Record the desktop and m
 source revisions, and signing status in its notes. Update `SHA256SUMS` to cover every attached
 package after uploading verified mobile artifacts.
 
-The tagged commit must contain the desktop installer workflow and packaging changes available on
-`origin/arclight/desktop-release`. These commands release the checked-out commit as
-`0.1.13-internal.3`.
+Push an `arclight-desktop-X.Y.Z-internal.N` tag on a commit containing the
+[desktop installer workflow](../../.github/workflows/arclight-desktop.yml). For example, to ship
+the checked-out commit as `0.1.13-internal.3`, run:
 
 ```sh
 git tag arclight-desktop-0.1.13-internal.3
 git push origin refs/tags/arclight-desktop-0.1.13-internal.3
 ```
 
-GitHub Actions builds and checks macOS (Apple Silicon and Intel), Windows x64, and Linux x64
-installers and publishes them with `SHA256SUMS` in one GitHub prerelease. The prerelease is for
-manual installation. Desktop auto-updates use the update feeds described below.
+GitHub Actions builds the tagged revision on GitHub-hosted runners and publishes macOS (Apple
+Silicon and Intel), Windows x64, and Linux x64 installers with `SHA256SUMS` in one prerelease.
+The installer checks must pass before the release becomes visible. The prerelease is for manual
+installation. Desktop auto-updates use the separate update feeds described below.
 
 ## Channels and triggers
 
@@ -75,7 +76,7 @@ Keep the signing key and its credentials outside the repository, and reuse the s
 and application ID with an increasing Android version code for updates. Google Play
 distribution uses an Android App Bundle.
 
-The iOS build workflow on `origin/arclight/mobile-build` uses GitHub's Xcode runner to
+The [iOS build workflow](../../.github/workflows/arclight-ios-build.yml) uses GitHub's Xcode runner to
 compile an unsigned arm64 device archive. Push an `arclight-ios-X.Y.Z-unsigned.N` tag
 on a commit containing that workflow. Include its verified archive in the corresponding product
 prerelease. Installing on a physical iPhone requires Apple code
