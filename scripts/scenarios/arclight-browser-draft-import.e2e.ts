@@ -31,9 +31,13 @@ test(
       const current = localStorage.getItem(key);
       if (!current) throw new Error("The editor did not persist its draft");
       localStorage.setItem("t3code:composer-drafts:v1", current);
+      return null;
     });
     await app.open("/settings/appearance");
-    await browser.evaluate(() => localStorage.removeItem("arclight:composer-drafts:v1"));
+    await browser.evaluate(() => {
+      localStorage.removeItem("arclight:composer-drafts:v1");
+      return null;
+    });
     await app.open("/settings/appearance");
     await screen.getByRole("button", "Import browser data", { exact: true }).tap();
     await expect(screen.getByRole("button", "Import browser data", { exact: true })).toBeHidden();

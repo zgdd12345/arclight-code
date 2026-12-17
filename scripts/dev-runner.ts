@@ -70,7 +70,12 @@ function sharedBackendTargetHost(host: string | undefined): string {
 
 const defaultStateHome = Effect.gen(function* () {
   const path = yield* Path.Path;
-  return defaultArclightHome(path.join, yield* HostProcess.Platform, yield* HostProcess.HomeDirectory, yield* HostProcess.Environment);
+  return defaultArclightHome(
+    path.join,
+    yield* HostProcess.Platform,
+    yield* HostProcess.HomeDirectory,
+    yield* HostProcess.Environment,
+  );
 });
 
 const MODE_ARGS = {
@@ -332,7 +337,8 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   };
 
   const path = yield* Path.Path;
-  const isLiveHome = resolvedBaseDir === (yield* defaultStateHome) ||
+  const isLiveHome =
+    resolvedBaseDir === (yield* defaultStateHome) ||
     resolvedBaseDir === path.join(yield* HostProcess.HomeDirectory, ".t3");
   delete output.ARCLIGHT_HOME;
   delete output.T3CODE_HOME;
@@ -806,9 +812,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   // as one would skip the worktree default and land on the shared home —
   // exactly the outcome this precedence exists to prevent.
   const resolvedT3Home =
-    (input.t3Home?.trim() || undefined) ??
-    worktreeHome ??
-    readArclightHome(hostEnvironment);
+    (input.t3Home?.trim() || undefined) ?? worktreeHome ?? readArclightHome(hostEnvironment);
   const env = yield* createDevRunnerEnv({
     mode: input.mode,
     baseEnv: hostEnvironment,
@@ -828,7 +832,10 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
       ? ` selectedOffset(server=${serverOffset},web=${webOffset})`
       : "";
   const baseDir = env.ARCLIGHT_HOME ?? (yield* defaultStateHome);
-  yield* Effect.try(() => assertArclightHome(baseDir));
+  yield* Effect.try({
+    try: () => assertArclightHome(baseDir),
+    catch: (cause) => new DevRunnerConfigurationError({ configKeys: ["ARCLIGHT_HOME"], cause }),
+  });
 
   yield* Effect.logInfo(
     `[dev-runner] mode=${input.mode} source=${source}${selectionSuffix} serverPort=${String(env.T3CODE_PORT)} webPort=${String(env.PORT)} baseDir=${baseDir}`,

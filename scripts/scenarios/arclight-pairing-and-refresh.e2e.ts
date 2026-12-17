@@ -19,6 +19,7 @@ test(
       "/" + (await runPromise(environmentId(app.baseUrl ?? ""))) + "/" + thread.threadId;
     const authenticated = () =>
       browser.evaluate(
+        // @effect-diagnostics-next-line globalFetch:off - This request runs inside the browser.
         async () => (await (await fetch("/api/auth/session")).json()).authenticated as boolean,
       );
     await app.open(route);
@@ -39,6 +40,7 @@ test(
       if (!input) throw new Error("Pairing input is unavailable");
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
+      return null;
     }, credential);
     await screen.getByRole("button", "Continue", { exact: true }).tap();
     await expect.poll(authenticated).toBe(true);
@@ -51,6 +53,7 @@ test(
       ).toBeVisible();
       const state = await browser.evaluate(
         async ({ path, marker, headers }) => {
+          // @effect-diagnostics-next-line globalFetch:off - This request runs inside the browser.
           const response = await fetch(path, { headers });
           return {
             status: response.status,

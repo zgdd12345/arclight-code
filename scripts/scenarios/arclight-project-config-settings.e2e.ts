@@ -31,6 +31,7 @@ test(
         const path = yield* Path.Path;
         yield* fs.writeFileString(
           path.join(project, "arclight.json"),
+          // @effect-diagnostics-next-line globalJsonInEffect:off - The scenario writes the file as a user would.
           JSON.stringify({
             defaultThreadEnvMode: "worktree",
             scripts: [{ name: "Fixed config action", command: "echo fixed" }],
